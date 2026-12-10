@@ -1,0 +1,10 @@
+{
+    "model_id": "laion/clap-htsat-unfused",
+    "architecture": "CLAP (HTSAT + RoBERTa)",
+    "joint_embedding_dim": 512,
+    "native_sample_rate": 48000,
+    "total_parameters": 153492890,
+    "trainable_parameters": 0,
+    "model_size_mb": 585.53,
+    "evaluation_mode": "Zero-Shot Inference (No Gradient Updates)"
+}

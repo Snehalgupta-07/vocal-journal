@@ -1,0 +1,320 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Package Imports ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[top=1.65cm,bottom=1.65cm,left=1.65cm,right=1.65cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage[pdftex,
+            bookmarks=true,
+            bookmarksnumbered=true,
+            colorlinks=true,
+            linkcolor=blue!70!black,
+            citecolor=blue!70!black,
+            urlcolor=blue!70!black]{hyperref}
+
+% --- Float and Caption Spacing ---
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{3pt}
+
+% --- Typography and Section Formatting ---
+\setstretch{0.99}
+\titlespacing*{\section}{0pt}{0.75ex plus .25ex minus .15ex}{0.25ex plus .1ex}
+\titlespacing*{\subsection}{0pt}{0.55ex plus .2ex minus .1ex}{0.18ex plus .1ex}
+\titlespacing*{\subsubsection}{0pt}{0.4ex plus .15ex minus .1ex}{0.12ex plus .1ex}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.4em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.4em}{}
+\titleformat{\subsubsection}{\small\bfseries}{\thesubsubsection.}{0.4em}{}
+
+% --- Metadata ---
+\title{\vspace{-1.2cm}\textbf{\Large Exploratory Data Analysis Report: Multi-Corpus Speech Emotion Recognition}\vspace{0.25cm}}
+
+\author{
+    \textbf{Snehal Gupta}\\[0.2em]
+    \normalsize Fourth-Year B.Tech Student in Information Technology\\[0.1em]
+    \normalsize Department of Information Technology\\[0.1em]
+    \normalsize Indian Institute of Information Technology Allahabad (IIIT Allahabad)
+}
+\date{\vspace{-0.6cm}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent Exploratory Data Analysis (EDA) is a critical empirical prerequisite for developing robust, generalizable Speech Emotion Recognition (SER) systems. Affective vocalizations exhibit significant acoustic variance arising not only from psychological affect but also from speaker physiology, utterance structures, and heterogeneous recording environments. In this report, we conduct an exhaustive exploratory audit of the composite Audio Emotions benchmark (\texttt{uldisvalainis/}\allowbreak\texttt{audio-emotions}), consolidating four benchmark speech emotion corpora: CREMA-D, TESS, RAVDESS, and SAVEE. Through rigorous filesystem and signal auditing, 9 unreadable or zero-byte files were purged, and 405 directory mislabeling errors in SAVEE were corrected via filename-encoded ground truth, establishing an audited baseline of \textbf{12,789 pristine audio recordings} representing 118 tracked speaker entities across 121 biological actors. We systematically analyze the severe class imbalance in the minority \textit{surprised} emotion (652 clips, 5.10\% support, 3.23:1 imbalance ratio) caused by its absence in CREMA-D, evaluate cross-corpus duration disparities ($\mu = 2.73 \pm 0.84\text{ s}$, range 1.25--7.14~s), quantify multi-rate sampling heterogeneity (16.0 to 96.0~kHz), and examine time-frequency acoustic signatures across the seven canonical affective classes. Finally, we formulate rigorous engineering directives governing speaker-disjoint splitting, metric selection (Macro F1), 16~kHz mono standardization, dynamic batch padding, and representation learning strategies.
+\end{abstract}
+
+% =========================================================================
+% SECTION 1: INTRODUCTION AND DATASET OVERVIEW
+% =========================================================================
+\section{Dataset Overview and Benchmark Scope}
+\label{sec:overview}
+
+Speech Emotion Recognition aims to identify human emotional states directly from acoustic waveform features. Reliable model development requires a detailed understanding of the underlying acoustic data distributions. This study analyzes the consolidated Audio Emotions dataset (\texttt{uldisvalainis/}\allowbreak\texttt{audio-emotions}), which combines four prominent benchmark corpora into a unified benchmark targeting seven canonical emotions: \textit{angry}, \textit{disgusted}, \textit{fearful}, \textit{happy}, \textit{neutral}, \textit{sad}, and \textit{surprised}.
+
+Table~\ref{tab:dataset_composition} outlines the constituent corpora. The validated dataset contains \textbf{12,789 audio recordings} from \textbf{121 biological actors}. In the processed metadata, these individuals correspond to \textbf{118 tracked speaker entities}: 91 actors from CREMA-D, 24 actors from RAVDESS, 2 actors from TESS, and 1 collective entity representing the 4 male actors of SAVEE.
+
+\begin{table}[tbp]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Composite Dataset Architecture Across the Four Benchmark Corpora ($N=12,789$)}
+\label{tab:dataset_composition}
+\begin{tabularx}{\linewidth}{l r r c X}
+\toprule
+\textbf{Corpus} & \textbf{Clips} & \textbf{Share (\%)} & \textbf{Speakers} & \textbf{Acoustic Context \& Utterance Structure} \\
+\midrule
+\textbf{CREMA-D}~\cite{cao2014crema}  & 7,442  & 58.19\% & 91 (48M, 43F) & 12 standardized sentences; diverse recording equipment \\
+\textbf{TESS}~\cite{dupuis2010tess}     & 2,799  & 21.89\% & 2 (OAF, YAF)  & 200 isolated carrier-word utterances in quiet room \\
+\textbf{RAVDESS}~\cite{livingstone2018ravdess} & 2,068  & 16.17\% & 24 (12M, 12F) & Standardized North American statements; studio quality \\
+\textbf{SAVEE}~\cite{haq2009savee}    & 480    & 3.75\%  & 4 (1 group)*  & Standardized phonetically balanced sentences; anechoic \\
+\midrule
+\textbf{Total Composite} & \textbf{12,789} & \textbf{100.0\%} & \textbf{118 (121)*} & \textbf{7 Canonical Affective Classes (Imbalanced Distribution)} \\
+\bottomrule
+\end{tabularx}
+\vspace{1pt}
+\par\raggedright{\footnotesize *SAVEE was recorded with 4 male actors~\cite{haq2009savee}. In the Kaggle distribution, audio filenames lacked individual actor prefixes, requiring all 480 clips to be tracked under a single metadata entity (\texttt{SAVEE\_UNKNOWN\_GROUP}), yielding 118 tracked entities across 121 biological actors ($91 + 2 + 24 + 1 = 118$).}
+\end{table}
+
+% =========================================================================
+% SECTION 2: DATA VALIDATION AND LABEL CLEANING
+% =========================================================================
+\section{Data Validation, Integrity Auditing, and Label Cleaning}
+\label{sec:cleaning}
+
+Relative to an expected aggregate of 12,798 candidate audio files across the four source benchmarks, a comprehensive filesystem and signal integrity audit was executed in \texttt{01\_Dataset\_}\allowbreak\texttt{Preparation.ipynb} and \texttt{02\_EDA.ipynb}. Exactly 9 entries were excluded from the final clean dataset, distinguishing between files physically scanned and rejected versus files absent upstream:
+\begin{itemize}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \textbf{7 Scanned and Rejected Files (RAVDESS):} Seven physical audio files in the raw RAVDESS directory were scanned on disk and rejected during header validation due to zero-byte payloads and corrupt or truncated WAV headers resulting from upstream archival corruption.
+    \item \textbf{2 Absent Files (TESS):} Two expected recordings from the theoretical 2,800-utterance TESS matrix were completely absent upstream from the Kaggle dataset curator's physical directory structure (yielding 2,799 available files instead of 2,800).
+\end{itemize}
+This auditing and filtering pipeline confirmed exactly \textbf{12,789 pristine, fully decodable audio recordings} ($12,798 - 7 - 2 = 12,789$).
+
+\textbf{Resolution of the SAVEE Directory Discrepancy:} A critical defect was discovered in the Kaggle directory hierarchy: \textbf{405 out of 480 SAVEE files (84.38\%)} were located in directories whose labels contradicted the actual vocalized emotion. Naive substring matching during upstream repository organization placed \texttt{sa*.wav} (sadness) into \texttt{Angry/} and \texttt{su*.wav} (surprise) into \texttt{Sad/}. Relying on directory paths would have injected catastrophic label noise into training. Fortunately, SAVEE filenames encode ground truth using standardized two-letter prefixes: \texttt{a} (anger), \texttt{d} (disgust), \texttt{f} (fear), \texttt{h} (happiness), \texttt{n} (neutral), \texttt{sa} (sadness), and \texttt{su} (surprise). Implementing an anchored regular expression prioritizing multi-character prefixes (\texttt{sa}, \texttt{su} before \texttt{a}) directly restored ground-truth fidelity across all 480 SAVEE clips. Furthermore, RAVDESS recordings labeled as \textit{calm} were retained without collapsing them into neutral (\texttt{calm\_mapped\_to\_neutral\_count = 0}), preserving seven mutually exclusive emotion categories.
+
+
+
+% =========================================================================
+% SECTION 3: CONSTITUENT CORPUS DISTRIBUTIONS
+% =========================================================================
+\section{Constituent Corpus Distributions and Utterance Contexts}
+\label{sec:corpora}
+
+The consolidated dataset unites four corpora with distinct recording setups, linguistic materials, and speaker demographics:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1pt]
+    \item \textbf{CREMA-D}~\cite{cao2014crema} contributes 7,442 clips ($58.19\%$), forming the majority share. It features 91 actors (48 male, 43 female) spanning African American, Asian, Caucasian, and Hispanic ethnicities vocalizing 12 sentences (e.g., \textit{"It's eleven o'clock"}, \textit{"Don't forget a jacket"}). Varied microphones and room acoustic profiles provide naturalistic environmental diversity.
+    \item \textbf{TESS}~\cite{dupuis2010tess} contributes 2,799 clips ($21.89\%$). Recordings were made in a sound-attenuated booth by two female actors: a 26-year-old young female (\texttt{TESS\_YAF}, 1,400 clips) and a 64-year-old older female (\texttt{TESS\_OAF}, 1,399 clips). The actors vocalized 200 phonetically balanced target words embedded in the carrier phrase \textit{"Say the word [target]"}.
+    \item \textbf{RAVDESS}~\cite{livingstone2018ravdess} contributes 2,068 clips ($16.17\%$). It features 24 professional North American actors (12 male, 12 female) reciting two emotionally neutral statements (\textit{"Kids are talking by the door"} and \textit{"Dogs are sitting by the door"}) across two controlled intensity levels (normal and strong) in high-fidelity studio conditions.
+    \item \textbf{SAVEE}~\cite{haq2009savee} contributes 480 clips ($3.75\%$). Recordings were captured in an anechoic chamber using condenser microphones, with 4 native English male postgraduate actors reciting standardized sentences from the TIMIT corpus.
+\end{enumerate}
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=3.8cm,keepaspectratio]{figures/01_dataset_composition.png}
+        \caption{Corpus distribution and speaker group shares.}
+        \label{fig:eda_comp}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=3.8cm,keepaspectratio]{figures/04_class_imbalance.png}
+        \caption{Canonical 7-class emotion distribution.}
+        \label{fig:eda_dist}
+    \end{subfigure}
+    \caption{Composite dataset composition and class distribution across the 12,789 validated audio recordings.}
+    \label{fig:eda_overview}
+\end{figure}
+
+% =========================================================================
+% SECTION 4: EMOTION CLASS DISTRIBUTION & CLASS IMBALANCE
+% =========================================================================
+\section{Emotion Class Distribution and Imbalance Quantification}
+\label{sec:emotions}
+
+Table~\ref{tab:emotion_matrix} provides the cross-corpus breakdown across the seven canonical emotion classes.
+
+\begin{table}[tbp]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Cross-Corpus Distribution Matrix Across the Seven Canonical Emotion Classes ($N=12,789$)}
+\label{tab:emotion_matrix}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccccc r c}
+\toprule
+\textbf{Emotion Class} & \textbf{CREMA-D} & \textbf{TESS} & \textbf{RAVDESS} & \textbf{SAVEE} & \textbf{Total Clips} & \textbf{Corpus Share (\%)} & \textbf{Affective Status} \\
+\midrule
+\textbf{Angry}     & 1,271 & 400 & 376 & 60 & 2,107 & 16.48\% & Majority Class \\
+\textbf{Fearful}   & 1,271 & 400 & 376 & 60 & 2,107 & 16.48\% & Majority Class \\
+\textbf{Happy}     & 1,271 & 400 & 376 & 60 & 2,107 & 16.48\% & Majority Class \\
+\textbf{Sad}       & 1,271 & 400 & 376 & 60 & 2,107 & 16.48\% & Majority Class \\
+\textbf{Disgusted} & 1,271 & 400 & 192 & 60 & 1,923 & 15.04\% & Moderate Class \\
+\textbf{Neutral}   & 1,087 & 399 & 180 & 120 & 1,786 & 13.97\% & Moderate Class \\
+\textbf{Surprised} & \textbf{0} & 400 & 192 & 60 & \textbf{652} & \textbf{5.10\%} & \textbf{Acute Minority Class} \\
+\midrule
+\textbf{Total}     & \textbf{7,442} & \textbf{2,799} & \textbf{2,068} & \textbf{480} & \textbf{12,789} & \textbf{100.0\%} & \textbf{Imbalance Ratio: 3.23:1} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Quantitative Class Imbalance Analysis:}
+As detailed in Table~\ref{tab:emotion_matrix} and Figure~\ref{fig:eda_overview}(b), sample support across the classes reveals marked disparity:
+four emotions---\textit{angry}, \textit{fearful}, \textit{happy}, and \textit{sad}---each contain exactly \textbf{2,107 recordings} ($16.48\%$). \textit{Disgusted} contains \textbf{1,923 recordings} ($15.04\%$), reflecting fewer disgust takes in RAVDESS (192 vs. 376). \textit{Neutral} contains \textbf{1,786 recordings} ($13.97\%$), as neutral speech was recorded without intensity variants in CREMA-D and RAVDESS. \textit{Surprised} contains only \textbf{652 recordings} ($5.10\%$), representing an acute minority class.
+
+\textbf{Etiology of the Imbalance:} The acute deficit in \textit{surprised} occurs because CREMA-D (comprising $58.19\%$ of the composite dataset) did not collect surprise. The 652 surprise recordings originate entirely from TESS (400), RAVDESS (192), and SAVEE (60). This produces a \textbf{3.23:1 class imbalance ratio} ($2,107 / 652 = 3.2316$).
+
+\textbf{Implications for Downstream Model Evaluation:} An uncalibrated classifier biased toward majority classes can achieve deceptive overall accuracy while failing completely on \textit{surprised}. Consequently, model benchmarking must employ \textbf{Macro-Averaged F1-Score} ($F_{1,\text{macro}}$) as the primary evaluation metric, weighting each emotion class equally regardless of sample size.
+
+
+
+% =========================================================================
+% SECTION 5: AUDIO PHYSICAL CHARACTERISTICS & SIGNAL DISTRIBUTIONS
+% =========================================================================
+\section{Audio Physical Characteristics and Signal Distributions}
+\label{sec:signals}
+
+Figure~\ref{fig:eda_audio} provides a multi-panel visual breakdown of the physical signal distributions across the dataset.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.88\linewidth,height=5.2cm,keepaspectratio]{figures/02_audio_characteristics.png}
+    \caption{Physical audio characteristics: (Top-Left) Duration histogram with KDE curve; (Top-Right) Duration boxplot by source database; (Bottom-Left) Duration boxplot by emotion class; (Bottom-Right) Native sample rate distribution.}
+    \label{fig:eda_audio}
+\end{figure}
+
+\subsection{Duration Distribution and Cross-Corpus Disparities}
+Signal durations across the 12,789 recordings range from \textbf{1.2541~s to 7.1387~s}, with an overall mean of \textbf{$2.7264 \pm 0.8406$~s} and a median of \textbf{2.5025~s}. The 25th percentile ($Q_1$) is \textbf{2.1314~s}, the 75th percentile ($Q_3$) is \textbf{3.1365~s}, and the Interquartile Range (IQR) is \textbf{1.0051~s}. Over $75\%$ of all recordings are shorter than 3.14~s, and over $95\%$ are shorter than 4.5~s.
+
+As shown in the top-right panel of Figure~\ref{fig:eda_audio} and summarized in Table~\ref{tab:duration_stats}, duration varies significantly across source corpora due to utterance protocol:
+\begin{itemize}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \textbf{TESS} has the shortest duration ($\mu = 2.0551 \pm 0.3209\text{ s}$, median 2.0475~s, range 1.2541--2.9848~s), consisting of prompt carrier phrases followed by isolated single target words.
+    \item \textbf{CREMA-D} utterances average $\mu = 2.5429 \pm 0.5060\text{ s}$ (median 2.5025~s, range 1.2679--5.0050~s), reflecting natural speaking cadence across sentence-length prompts.
+    \item \textbf{SAVEE} recordings average $\mu = 3.8395 \pm 1.0780\text{ s}$ (median 3.6730~s, range 1.6309--7.1387~s), containing longer phonetically balanced TIMIT sentences.
+    \item \textbf{RAVDESS} exhibits the longest average duration ($\mu = 4.0368 \pm 0.5514\text{ s}$, median 3.9373~s, range 2.9696--6.0394~s), resulting from deliberate theatrical delivery and standardized pauses.
+\end{itemize}
+
+\begin{table}[tbp]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\caption{Summary of Audio Duration and Physical Signal Properties Across Corpora}
+\label{tab:duration_stats}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccccc c c}
+\toprule
+\textbf{Corpus / Partition} & \textbf{Clips} & \textbf{Mean (s)} & \textbf{Std (s)} & \textbf{Median (s)} & \textbf{IQR [Q1, Q3] (s)} & \textbf{Range [Min, Max] (s)} & \textbf{Native Sample Rate} \\
+\midrule
+\textbf{CREMA-D} & 7,442 & 2.54 & 0.51 & 2.50 & [2.14, 2.80] & [1.27, 5.01] & 16,000 Hz (100\%) \\
+\textbf{TESS}    & 2,799 & 2.06 & 0.32 & 2.05 & [1.83, 2.26] & [1.25, 2.98] & 24,414 Hz (99.96\%)* \\
+\textbf{RAVDESS} & 2,068 & 4.04 & 0.55 & 3.94 & [3.64, 4.40] & [2.97, 6.04] & 48,000 Hz (100\%) \\
+\textbf{SAVEE}   & 480   & 3.84 & 1.08 & 3.67 & [3.05, 4.49] & [1.63, 7.14] & 44,100 Hz (100\%) \\
+\midrule
+\textbf{All Emotions} & \textbf{12,789} & \textbf{2.73} & \textbf{0.84} & \textbf{2.50} & \textbf{[2.13, 3.14]} & \textbf{[1.25, 7.14]} & \textbf{16 kHz (W2V2) / 48 kHz (CLAP)} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{1pt}
+\par\raggedright{\footnotesize *TESS includes a single recording outlier at 96,000~Hz (\texttt{YAF\_wire\_ps.wav}).}
+\end{table}
+
+\subsection{Emotion-Specific Duration Trends}
+Duration also exhibits clear physiological variation across emotions (bottom-left panel of Figure~\ref{fig:eda_audio}): \textbf{Sadness} has the longest duration ($\mu = 2.91 \pm 0.89\text{ s}$, median 2.60~s, max 7.14~s), reflecting depressed psychomotor activity, slower syllable articulation, and extended pauses. \textbf{Disgust} ($\mu = 2.86 \pm 0.69\text{ s}$) and \textbf{Anger} ($\mu = 2.76 \pm 0.89\text{ s}$) show moderate elongation, whereas \textbf{Fearful} ($\mu = 2.64\text{ s}$), \textbf{Happy} ($\mu = 2.62\text{ s}$), \textbf{Surprised} ($\mu = 2.61\text{ s}$, median 2.18~s), and \textbf{Neutral} ($\mu = 2.58\text{ s}$) exhibit shorter durations, driven by rapid vocal onset, high speech tempo, and prompt completion.
+
+\subsection{Sampling Rate and Channel Heterogeneity}
+Raw recordings span five native sampling rates: 16,000~Hz (7,442 clips, CREMA-D), 24,414~Hz (2,798 clips, TESS), 48,000~Hz (2,068 clips, RAVDESS), 44,100~Hz (480 clips, SAVEE), and 96,000~Hz (1 clip, TESS outlier). Furthermore, \textbf{12,785 clips ($99.97\%$)} are natively single-channel mono, while \textbf{4 clips ($0.03\%$)} from RAVDESS are dual-channel stereo.
+
+\textbf{Harmonization Protocol:} For acoustic feature extraction (MFCCs) and Wav2Vec 2.0 fine-tuning, all audio recordings are resampled to a uniform \textbf{16,000~Hz single-channel mono PCM 16-bit} format, providing an 8~kHz Nyquist bandwidth matching Wav2Vec 2.0. In contrast, the zero-shot CLAP pipeline natively resamples audio to \textbf{48,000~Hz} to match its HTSAT audio transformer architecture.
+
+% =========================================================================
+% SECTION 6: REPRESENTATIVE TIME-FREQUENCY & SPECTRAL ANALYSIS
+% =========================================================================
+\section{Representative Time-Frequency and Spectral Analysis}
+\label{sec:time_freq}
+
+Figure~\ref{fig:eda_matrix} presents time-domain waveforms, Log Mel-spectrograms (128 Mel bins, 0--8~kHz), and 40-dimensional Mel-Frequency Cepstral Coefficients (MFCCs) for representative utterances across each canonical emotion.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.92\linewidth,height=4.3cm,keepaspectratio]{figures/03_audio_signal_visualizations.png}
+    \caption{Representative acoustic signal matrix across the seven canonical emotions: (Left) Time-domain waveforms; (Center) Log Mel-spectrograms (0--8~kHz); (Right) 40-dimensional MFCC heatmaps.}
+    \label{fig:eda_matrix}
+\end{figure}
+
+\subsection{Acoustic Correlates of Vocal Arousal vs. Valence}
+Visual inspection of Figure~\ref{fig:eda_matrix} reveals marked acoustic distinctions between high-arousal and low-arousal emotions, whereas valence distinctions are substantially more subtle:
+\begin{itemize}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \textbf{High-Arousal Signatures (\textit{Anger}, \textit{Happy}, \textit{Surprised}):} Characterized by pronounced waveform amplitude spikes, rapid attack times, and elevated root-mean-square (RMS) energy. Log Mel-spectrograms display broad spectral energy extending well into 4--6~kHz with dense harmonic striations, reflecting elevated fundamental frequency ($F_0$) and vocal fold hyper-adduction. MFCC heatmaps exhibit marked temporal variance across higher-order coefficients ($c_{13}$--$c_{40}$), capturing turbulent airflow and vocal tract constriction.
+    \item \textbf{Low-Arousal Signatures (\textit{Sadness}, \textit{Neutral}):} Display attenuated peak amplitudes, compressed dynamic range, and extended decay envelopes. Acoustic energy is concentrated primarily below 1.5~kHz, exhibiting steep spectral roll-off and faint higher formants. MFCC contours remain smooth and low-variance, dominated by static baseline spectral tilt ($c_1$--$c_4$).
+\end{itemize}
+
+\subsection{Pairwise Acoustic Overlap and Classifier Confusion}
+Acoustic signatures in Figure~\ref{fig:eda_matrix} explain key pairwise classification confusions: \textbf{Happy vs. Angry} share elevated pitch, high energy, and rapid tempo; static utterance-level MFCC averaging obscures temporal dynamics, leading classical models to confuse joyful excitement with aggressive vocal strain. \textbf{Surprised vs. Fearful} both feature abrupt pitch jumps and wide harmonic dispersion; separating them requires tracking subtle formant transitions and temporal onset dynamics rather than static spectral summaries.
+
+
+
+% =========================================================================
+% SECTION 7: MODELING IMPLICATIONS AND RECOMMENDATIONS
+% =========================================================================
+\section{Key Findings and Implications for Model Architecture}
+\label{sec:implications}
+
+Table~\ref{tab:implications} synthesizes the core empirical findings from our exploratory data analysis alongside their direct engineering implications for downstream model development (Phases 3--6).
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.86}
+\caption{Synthesis of Empirical EDA Insights and Model Engineering Directives}
+\label{tab:implications}
+\begin{tabularx}{\linewidth}{l X X}
+\toprule
+\textbf{EDA Finding} & \textbf{Observed Empirical Evidence} & \textbf{Downstream Engineering Directive} \\
+\midrule
+\textbf{Speaker Overlap} & 12,789 clips share identical sentences across multiple actors. & \textbf{Strict Speaker-Disjoint Splits:} Partition by speaker IDs ($S_{\text{train}} \cap S_{\text{test}} = \emptyset$). Keep \texttt{SAVEE\_UNKNOWN\_GROUP} strictly in Training. \\
+\addlinespace[2pt]
+\textbf{Class Imbalance} & Surprised has only 652 clips ($5.10\%$), producing a 3.23:1 imbalance ratio. & \textbf{Adopt Macro F1 as Primary Metric:} Avoid raw accuracy. Implement class-weighted cross-entropy loss or balanced SVM costs. \\
+\addlinespace[2pt]
+\textbf{Duration Variance} & Durations span 1.25--7.14~s ($\mu=2.73$~s, $75\% \le 3.14$~s, $95\% \le 4.5$~s). & \textbf{Dynamic Batch Padding (3.0--4.0~s Ceiling):} Pad dynamically to batch maximums to minimize zero-padding overhead and VRAM usage. \\
+\addlinespace[2pt]
+\textbf{Multi-Rate Audio} & Sampling rates span 16~kHz, 24.4~kHz, 44.1~kHz, 48~kHz, and 96~kHz. & \textbf{Dual-Target Resampling:} Resample to 16~kHz mono for MFCC extraction and Wav2Vec 2.0; resample to 48~kHz for the zero-shot CLAP pipeline. \\
+\addlinespace[2pt]
+\textbf{SAVEE Directory Bug} & 405/480 SAVEE clips ($84.4\%$) mismatched folder-level emotion labels. & \textbf{Filename-Derived Ground Truth:} Always decode labels from standardized filename prefixes (\texttt{a}, \texttt{d}, \texttt{f}, \texttt{h}, \texttt{n}, \texttt{sa}, \texttt{su}). \\
+\addlinespace[2pt]
+\textbf{Static Feature Limits} & Arousal is clear in energy/pitch; valence requires temporal formant dynamics. & \textbf{Adopt Self-Supervised Foundations:} Static MFCC pooling loses temporal sequencing. Wav2Vec 2.0 Transformer attention captures dynamic affect. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This exploratory data analysis establishes a verified quantitative foundation for our Speech Emotion Recognition research. By rigorously cleaning 12,789 audio recordings across 118 tracked speaker entities, resolving the SAVEE labeling discrepancy, and characterizing cross-corpus duration, sampling-rate, and class imbalance distributions, we have defined the necessary constraints for speaker-disjoint data splitting, preprocessing, and model evaluation.
+
+% --- References ---
+\vspace{0.15cm}
+\renewcommand{\bibfont}{\footnotesize}
+\setlength{\bibsep}{0.8pt plus 0.2pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,36 @@
+# Local runtime, user data, and credentials
+/.venv/
+__pycache__/
+.ipynb_checkpoints/
+/frontend/.venv/
+/frontend/data/
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+*.pem
+
+# Training assets, generated files, and working copies
+*.safetensors
+*.joblib
+*.bin
+*.pt
+*.pth
+/features/
+/Submission/
+/notebooks_backup*/
+/scratch/
+/PHASE_*.md
+/SAVEE_INVESTIGATION_AND_FIX.md
+/results/clap_results/zeroshot_predictions_partial.csv
+/deliverables/*.md
+/deliverables/eda_report_text.txt
+/deliverables/EDA_Report.tex
+/deliverables/Final_Research_Report.tex
+/deliverables/*/main.pdf
+/deliverables/report/Final_Research_Report.pdf
+*.aux
+*.bbl
+*.blg
+*.log
+*.out

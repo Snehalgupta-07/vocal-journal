@@ -1,0 +1,52 @@
+{
+    "total_valid_recordings": 12789,
+    "dataset_breakdown": {
+        "CREMA-D": 7442,
+        "TESS": 2799,
+        "RAVDESS": 2068,
+        "SAVEE": 480
+    },
+    "emotion_breakdown": {
+        "angry": 2107,
+        "fearful": 2107,
+        "happy": 2107,
+        "sad": 2107,
+        "disgusted": 1923,
+        "neutral": 1786,
+        "surprised": 652
+    },
+    "unique_speakers": {
+        "total": 118,
+        "per_dataset": {
+            "CREMA-D": 91,
+            "RAVDESS": 24,
+            "SAVEE": 1,
+            "TESS": 2
+        }
+    },
+    "duration_statistics_seconds": {
+        "min": 1.2541,
+        "p25": 2.1314,
+        "median": 2.5025,
+        "mean": 2.726362420830401,
+        "std": 0.8406001654359899,
+        "p75": 3.1365,
+        "max": 7.1387
+    },
+    "sample_rate_breakdown": {
+        "16000": 7442,
+        "24414": 2798,
+        "48000": 2068,
+        "44100": 480,
+        "96000": 1
+    },
+    "class_imbalance": {
+        "majority_class": "angry",
+        "majority_count": 2107,
+        "minority_class": "surprised",
+        "minority_count": 652,
+        "imbalance_ratio": 3.23
+    },
+    "calm_mapped_to_neutral_count": 0,
+    "savee_folder_discrepancies": 405
+}

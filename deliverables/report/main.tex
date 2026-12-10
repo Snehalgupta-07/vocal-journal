@@ -1,0 +1,687 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Package Imports ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[top=1.8cm,bottom=1.8cm,left=1.8cm,right=1.8cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage[pdftex,
+            bookmarks=true,
+            bookmarksnumbered=true,
+            colorlinks=true,
+            linkcolor=blue!70!black,
+            citecolor=blue!70!black,
+            urlcolor=blue!70!black]{hyperref}
+
+% --- Float and Caption Spacing ---
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{4pt}
+
+% --- Typography and Section Formatting ---
+\setstretch{1.02}
+\titlespacing*{\section}{0pt}{1.0ex plus .6ex minus .2ex}{0.5ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{0.8ex plus .5ex minus .2ex}{0.4ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{0.6ex plus .3ex minus .2ex}{0.2ex plus .2ex}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\small\bfseries}{\thesubsubsection.}{0.5em}{}
+
+% --- Metadata ---
+\title{\vspace{-1.2cm}\textbf{\Large Comparative Analysis of Speech Emotion Recognition Using Zero-Shot Learning, Classical Machine Learning, and Fine-Tuned Speech Representations}\vspace{0.3cm}}
+
+\author{
+    \textbf{Snehal Gupta}\\[0.2em]
+    \normalsize Fourth-Year B.Tech Student in Information Technology\\[0.1em]
+    \normalsize Department of Information Technology\\[0.1em]
+    \normalsize Indian Institute of Information Technology Allahabad (IIIT Allahabad)
+}
+\date{\vspace{-0.6cm}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent Speech Emotion Recognition (SER) is an essential capability for affective conversational agents, clinical mental health monitoring, and in-cabin automotive safety. However, identifying vocal affect remains challenging due to acoustic overlap between discrete emotion classes, speaker idiosyncrasies, and severe recording-channel heterogeneity across disparate speech corpora. In this investigation, we conduct an empirical comparative benchmark across three distinct machine learning paradigms on a standardized seven-class speech emotion classification task (\textit{angry}, \textit{disgusted}, \textit{fearful}, \textit{happy}, \textit{neutral}, \textit{sad}, \textit{surprised}): (i) zero-shot cross-modal audio-language transfer via Contrastive Language-Audio Pretraining (\textbf{LAION CLAP}), (ii) supervised classical machine learning utilizing 246-dimensional handcrafted acoustic features and Support Vector Machines (\textbf{MFCC + RBF-SVM}), and (iii) transfer learning via fine-tuned self-supervised speech representations (\textbf{Fine-Tuned Wav2Vec 2.0 Base}). To prevent optimistic speaker-identity leakage, we assemble an audited composite corpus of 12,789 validated recordings across four benchmark datasets (CREMA-D, TESS, RAVDESS, and SAVEE) and enforce a strictly speaker-disjoint partition (8,800 train, 1,745 development, and 2,244 test recordings, $0.0\%$ speaker overlap). Across the identical held-out test partition (class supports: 348 angry, 316 disgusted, 348 fearful, 348 happy, 304 neutral, 348 sad, 232 surprised), zero-shot CLAP achieves an overall accuracy of \textbf{27.45\%} and a Macro F1-score of \textbf{17.22\%}, exhibiting severe class collapse toward \textit{happy} ($91.09\%$ recall) and \textit{neutral} ($78.95\%$ recall) due to semantic domain divergence between general environmental audio captions and paralinguistic affect. The supervised MFCC + RBF-SVM establishes a solid classical benchmark of \textbf{44.83\%} accuracy and \textbf{43.08\%} Macro F1, but suffers from high acoustic boundary overlap ($88.27\%$ support vector density) on high-arousal classes. Fine-tuning Wav2Vec 2.0 Base with a frozen convolutional feature encoder achieves substantial improvements, attaining \textbf{81.60\%} accuracy and \textbf{82.32\%} Macro F1-score—outperforming the classical SVM by \textbf{+36.77 percentage points (pp)} in accuracy and \textbf{+39.24 pp} in Macro F1, and surpassing zero-shot CLAP by \textbf{+54.15 pp} in accuracy and \textbf{+65.10 pp} in Macro F1. We examine confusion topologies, error distributions, architectural complexity, and practical inference latency trade-offs, delineating concrete operational insights for robust affective speech systems.
+\end{abstract}
+
+\vspace{0.2cm}
+\noindent\textbf{Keywords:} Speech Emotion Recognition, Affective Computing, Wav2Vec 2.0, CLAP, Support Vector Machines, MFCC, Speaker Independence, Cross-Corpus Evaluation.
+
+\vspace{0.3cm}
+
+% =========================================================================
+% SECTION 1: INTRODUCTION
+% =========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Speech Emotion Recognition (SER) focuses on inferring human emotional states directly from spoken audio waveforms~\cite{cowie2001emotion,schuller2011recognising}. In human interpersonal communication, vocal paralinguistics—such as fundamental frequency ($F_0$) contours, vocal energy modulation, speaking rate, and spectral tilt—convey critical affective context that complements or supersedes semantic lexical meaning~\cite{eyben2016geneva}. Automating the extraction and interpretation of these paralinguistic cues is vital for responsive conversational artificial intelligence, mental healthcare tele-assessment, automated customer service triage, and driver fatigue monitoring.
+
+Despite decades of signal processing and machine learning research, robust speech emotion recognition remains deeply challenging due to three core factors:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Acoustic Boundary Overlap:} Affective states reside on continuous psychological dimensions of valence, arousal, and dominance~\cite{russell1980circumplex}. Discrete emotional categories with similar arousal levels (such as high-arousal anger versus happiness, or low-arousal sadness versus neutral affect) exhibit substantial acoustic overlap in pitch dynamics and spectral energy.
+    \item \textbf{Speaker and Recording Heterogeneity:} Speech acoustics are heavily modulated by speaker-specific vocal tract morphology, dialect, gender, and age, as well as acoustic channel variations (microphone frequency response, ambient noise floors, and studio reverberation)~\cite{busso2008iemocap}. Classifiers that inadvertently learn speaker identities rather than invariant affective features suffer drastic performance collapse when evaluated on unseen speakers.
+    \item \textbf{Divergent Modeling Paradigms:} Historically, SER relied upon expert-crafted acoustic feature vectors (e.g., Mel-Frequency Cepstral Coefficients, spectral flux, and pitch statistics) combined with maximum-margin classifiers such as Support Vector Machines (SVM)~\cite{davis1980mfcc,cortes1995svm}. Recently, foundation models have introduced two modern alternatives: zero-shot cross-modal transfer using contrastive language-audio models (CLAP)~\cite{elizalde2023clap}, and transfer learning via self-supervised speech representations (Wav2Vec 2.0)~\cite{baevski2020wav2vec}.
+\end{enumerate}
+
+To evaluate these competing approaches systematically, this study conducts an empirical comparative benchmark across three distinct learning paradigms on an identical seven-class emotion recognition task under strict speaker-disjoint partitioning:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Model 1 (Zero-Shot):} LAION CLAP (checkpoint \texttt{laion/\allowbreak clap-htsat-unfused}) evaluated via natural language prompt scoring without task-specific training.
+    \item \textbf{Model 2 (Supervised Classical Learning):} A 246-dimensional handcrafted acoustic feature pipeline (MFCCs, velocity $\Delta$, acceleration $\Delta^2$, RMS energy, zero-crossing rate, spectral centroid) paired with an RBF-kernel Support Vector Machine calibrated via Platt scaling.
+    \item \textbf{Model 3 (Self-Supervised Transfer Learning):} A pretrained Wav2Vec 2.0 Base encoder (\texttt{facebook/wav2vec2-base}, 94.6M parameters) fine-tuned with a frozen feature encoder and mean sequence pooling.
+\end{itemize}
+
+All experiments are implemented across six sequentially executed Jupyter notebooks preserved in the repository root:
+\begin{itemize}[leftmargin=*,itemsep=0pt]
+    \item \texttt{01\_Dataset\_Preparation.ipynb} (Data audit, integrity verification, 16~kHz standardization)
+    \item \texttt{02\_EDA.ipynb} (Acoustic distributions, class imbalance, and spectral signatures)
+    \item \texttt{03\_Data\_Splitting.ipynb} (Speaker-disjoint group partitioning with 0.0\% overlap)
+    \item \texttt{04\_ZeroShot.ipynb} (LAION CLAP zero-shot prompt evaluation)
+    \item \texttt{05\_MFCC\_SVM.ipynb} (246D handcrafted feature extraction and RBF-SVM training)
+    \item \texttt{06\_Wav2Vec2\_FineTuning.ipynb} (Fine-tuning Wav2Vec 2.0 Base with frozen feature encoder)
+\end{itemize}
+All three submitted models are evaluated on the exact same 2,244 held-out test recordings.
+
+% =========================================================================
+% SECTION 2: LITERATURE REVIEW
+% =========================================================================
+\section{Literature Review}
+\label{sec:litreview}
+
+\subsection{Classical Handcrafted Features and Statistical Classifiers}
+For over three decades, speech emotion analysis rested upon expert-engineered acoustic descriptors~\cite{davis1980mfcc,schuller2009interspeech}. Mel-Frequency Cepstral Coefficients (MFCCs), derived from the Short-Time Fourier Transform passed through a perceptually spaced mel filterbank and decorrelated via Discrete Cosine Transform (DCT), effectively parameterize vocal tract spectral resonance. Schuller et al.~\cite{schuller2009interspeech,schuller2011recognising} established standardized international benchmarking protocols through the INTERSPEECH Emotion Challenges, demonstrating that combining static MFCCs with dynamic first-order ($\Delta$) and second-order ($\Delta\Delta$) temporal derivatives, zero-crossing rates, and prosodic descriptors captures essential vocal dynamics.
+
+Eyben et al.~\cite{eyben2016geneva} standardized this philosophy with the Geneva Minimalistic Acoustic Parameter Set (GeMAPS), consolidating frequency, energy, and spectral parameters. When coupled with Support Vector Machines (SVM)~\cite{cortes1995svm}, classical acoustic feature pipelines achieved notable success due to the maximum-margin formulation, which prevents overfitting in high-dimensional feature spaces with limited training samples. However, static statistical pooling (such as mean and variance across an entire utterance) discards fine-grained temporal co-articulations and micro-prosodic inflections critical for subtle affective distinctions.
+
+\subsection{Self-Supervised Speech Representations}
+To overcome the limitations of static feature engineering, recent advances have focused on self-supervised learning (SSL) directly from raw audio waveforms. Baevski et al.~\cite{baevski2020wav2vec} introduced \textbf{Wav2Vec 2.0}, a multi-layer convolutional feature encoder coupled with a deep Transformer architecture. By masking latent speech representations in the time domain and training via a contrastive loss against a quantized dictionary of latent representations, Wav2Vec 2.0 learns rich, hierarchical phonetic and prosodic structures from unlabelled speech (e.g., 960 hours of LibriSpeech for the base checkpoint).
+
+Yang et al.~\cite{yang2021superb} benchmarked self-supervised speech representations on the SUPERB challenge, revealing that Wav2Vec 2.0 and HuBERT~\cite{hsu2021hubert} possess high paralinguistic and emotional sensitivity, significantly outperforming classical acoustic descriptors on emotional classification benchmarks like IEMOCAP~\cite{busso2008iemocap}. The multi-head self-attention mechanisms enable the model to attend dynamically across long temporal horizons, capturing global sentence intonation while preserving transient phonetic cues.
+
+\subsection{Contrastive Multimodal Audio-Language Models}
+Inspired by the success of CLIP in computer vision~\cite{radford2021clip}, Elizalde et al.~\cite{elizalde2023clap} proposed \textbf{CLAP} (Contrastive Language-Audio Pretraining). CLAP trains dual encoders—an audio encoder (such as the Hierarchical Token-Semantic Audio Transformer, HTSAT) and a text encoder (RoBERTa)—into a joint multimodal embedding space via contrastive loss over large-scale pairs of audio clips and natural language descriptions (e.g., AudioCaps, Clotho). 
+
+CLAP enables zero-shot audio classification: arbitrary text prompt candidates (e.g., \textit{``The emotion of this speech is angry''}) are projected into the shared embedding space, and predictions are generated by computing the cosine similarity against the audio embedding. While zero-shot classification excels in acoustic event classification (e.g., musical instruments, animal vocalizations, ambient sounds), its applicability to subtle human vocal affect remains constrained by the semantic domain gap between environmental sound captions and paralinguistic speech emotion.
+
+\subsection{Methodological Rigor: Speaker Leakage and Affective Taxonomies}
+A recurring vulnerability in early SER literature was the failure to implement strictly speaker-disjoint dataset partitions. As demonstrated by Busso et al.~\cite{busso2008iemocap} and Livingstone \& Russo~\cite{livingstone2018ravdess}, machine learning classifiers can exploit speaker-specific biometric acoustic signatures (e.g., fundamental frequency pitch range, formant structures) as shortcuts to predict emotional labels if recordings from the same speaker appear in both training and test sets. Consequently, models report artificially inflated accuracy that collapses when deployed on unseen speakers. Strict group-based speaker partitioning is therefore mandatory for credible SER benchmarking.
+
+Furthermore, affective psychology categorizes emotions either along continuous dimensional axes (Valence, Arousal, Dominance)~\cite{russell1980circumplex} or as categorical discrete archetypes~\cite{cowie2001emotion}. In this research, we focus on the canonical seven-class discrete emotion space (\textit{angry}, \textit{disgusted}, \textit{fearful}, \textit{happy}, \textit{neutral}, \textit{sad}, \textit{surprised}) across multi-actor corpora.
+
+% =========================================================================
+% SECTION 3: RESEARCH HYPOTHESES
+% =========================================================================
+\section{Research Hypotheses}
+\label{sec:hypotheses}
+
+Based on the theoretical foundations of the three investigated paradigms, we formulate four testable research hypotheses:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt,label=\textbf{H\arabic*.}]
+    \item \textbf{Superiority of End-to-End Fine-Tuning:} Fine-tuning a self-supervised speech foundation model (Wav2Vec 2.0 Base) directly on raw waveforms will yield substantially superior overall accuracy and Macro F1-score compared to classical handcrafted feature engineering (MFCC + RBF-SVM) under strict speaker-disjoint evaluation.
+    \item \textbf{Acoustic Domain Mismatch in Zero-Shot Foundation Models:} Zero-shot cross-modal audio-language transfer (LAION CLAP) without target domain fine-tuning will underperform supervised baselines due to the semantic domain gap between environmental sound descriptions and vocal paralinguistic affect.
+    \item \textbf{Acoustic Margin Confusion in Handcrafted Representations:} Classical MFCC representations combined with an RBF-SVM will exhibit severe pairwise confusion between emotionally distinct classes that share proximate acoustic energy and pitch profiles—specifically between high-arousal pairs (\textit{happy} vs. \textit{angry}) and low-arousal pairs (\textit{sad} vs. \textit{neutral}).
+    \item \textbf{Robustness Across Nuanced Emotion Classes:} End-to-end contextualized representations in Wav2Vec 2.0 will provide superior feature discriminability on challenging, subtle, and imbalanced emotion classes (such as \textit{disgusted} and \textit{surprised}), mitigating the acute performance drop observed in classical feature extractors.
+\end{enumerate}
+
+% =========================================================================
+% SECTION 4: DATASET COMPOSITION AND EDA
+% =========================================================================
+\section{Dataset Composition and Exploratory Data Analysis}
+\label{sec:dataset}
+
+\subsection{Composite Multi-Corpus Assembly}
+To evaluate model generalization across diverse acoustic environments, recording equipment, and vocal styles, we utilize the composite Audio Emotions benchmark (\texttt{uldisvalainis/audio-emotions}), consolidating four widely recognized emotional speech corpora:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \textbf{CREMA-D}~\cite{cao2014crema}: Crowd-sourced Emotional Multimodal Actors Dataset. Contains 7,442 clips from 91 ethnically diverse actors (48 male, 43 female) reciting 12 sentences across four specified emotion intensity levels.
+    \item \textbf{TESS}~\cite{dupuis2010tess}: Toronto Emotional Speech Set. Comprises 2,799 recordings from two female actors (a 26-year-old young female, YAF, and a 64-year-old older female, OAF) vocalizing a phonetically balanced set of 200 target words.
+    \item \textbf{RAVDESS}~\cite{livingstone2018ravdess}: Ryerson Audio-Visual Database of Emotional Speech and Song. Features 2,068 speech recordings from 24 professional North American actors (12 male, 12 female) vocalizing standardized statements across two emotional intensities.
+    \item \textbf{SAVEE}~\cite{haq2009savee}: Surrey Audio-Visual Expressed Emotion database. Recorded with 4 native English male postgraduates in an anechoic chamber, contributing 480 audio recordings. In the processed metadata, these clips are tracked as a single speaker entity (\texttt{SAVEE\_UNKNOWN\_GROUP}), reconciling the 121 biological actors across the four corpora with the 118 tracked metadata entities ($91 + 2 + 24 + 1 = 118$).
+\end{enumerate}
+
+Table~\ref{tab:dataset_composition} summarizes the constituent corpus statistics, speaker allocations, and acoustic characteristics of the consolidated dataset.
+
+\begin{table}[tbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{Composite Dataset Composition Across Benchmark Corpora ($N=12,789$)}
+\label{tab:dataset_composition}
+\begin{tabularx}{\linewidth}{l r r c X}
+\toprule
+\textbf{Corpus} & \textbf{Clips} & \textbf{Share (\%)} & \textbf{Speakers} & \textbf{Utterance Format \& Acoustic Environment} \\
+\midrule
+\textbf{CREMA-D}~\cite{cao2014crema}  & 7,442  & 58.19\% & 91 (48M, 43F) & 12 standardized sentences; diverse recording equipment \\
+\textbf{TESS}~\cite{dupuis2010tess}     & 2,799  & 21.89\% & 2 (OAF, YAF)  & 200 isolated carrier-word utterances in quiet room \\
+\textbf{RAVDESS}~\cite{livingstone2018ravdess} & 2,068  & 16.17\% & 24 (12M, 12F) & Standardized North American statements; studio quality \\
+\textbf{SAVEE}~\cite{haq2009savee}    & 480    & 3.75\%  & 4 (1 group)*  & Standardized phonetically balanced sentences; anechoic \\
+\midrule
+\textbf{Total Composite} & \textbf{12,789} & \textbf{100.0\%} & \textbf{118 (121)*} & \textbf{7 Canonical Affective Classes (Imbalanced Distribution)} \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\par\raggedright{\footnotesize *SAVEE originally features 4 male actors~\cite{haq2009savee}. In the source distribution, filenames lacked actor prefixes, so all 480 clips were mapped to a single tracked metadata entity (\texttt{SAVEE\_UNKNOWN\_GROUP}) and isolated in Training, yielding 118 tracked speaker entities across the 121 biological actors ($91 + 2 + 24 + 1 = 118$).}
+\end{table}
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/01_dataset_composition.png}
+        \caption{Corpus distribution and speaker group shares.}
+        \label{fig:eda_comp}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/04_class_imbalance.png}
+        \caption{Canonical 7-class emotion distribution.}
+        \label{fig:eda_dist}
+    \end{subfigure}
+    \caption{Dataset composition and class distribution across the 12,789 validated audio recordings.}
+    \label{fig:eda_overview}
+\end{figure}
+
+\subsection{Data Audit, Cleaning, and Class Distribution}
+An exhaustive filesystem and signal integrity audit was executed in \texttt{01\_Dataset\_Preparation.ipynb}. Out of 12,798 raw audio files scanned, 480 SAVEE files with bare code names (`a01.wav`, etc.) were recovered, and 9 corrupt or invalid files were excluded (7 zero-byte RAVDESS clips and 2 absent TESS entries), yielding a confirmed clean dataset of \textbf{12,789 pristine audio recordings}.
+
+The exact distribution across the four source datasets is shown in Figure~\ref{fig:eda_comp}:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{CREMA-D:} 7,442 recordings ($58.19\%$, 91 actors)
+    \item \textbf{TESS:} 2,799 recordings ($21.89\%$, 2 female actors: YAF and OAF)
+    \item \textbf{RAVDESS:} 2,068 recordings ($16.17\%$, 24 professional actors)
+    \item \textbf{SAVEE:} 480 recordings ($3.75\%$, 1 tracked speaker group representing 4 original male actors)
+\end{itemize}
+
+As documented in \texttt{results/eda\_results/eda\_summary.json} and illustrated in Figure~\ref{fig:eda_dist}, the verified class counts across the 12,789 recordings are:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Angry:} 2,107 recordings ($16.48\%$)
+    \item \textbf{Disgusted:} 1,923 recordings ($15.04\%$)
+    \item \textbf{Fearful:} 2,107 recordings ($16.48\%$)
+    \item \textbf{Happy:} 2,107 recordings ($16.48\%$)
+    \item \textbf{Neutral:} 1,786 recordings ($13.97\%$)
+    \item \textbf{Sad:} 2,107 recordings ($16.48\%$)
+    \item \textbf{Surprised:} 652 recordings ($5.10\%$)
+\end{itemize}
+
+The four emotions \textit{angry}, \textit{fearful}, \textit{happy}, and \textit{sad} each contain exactly 2,107 recordings. The \textit{surprised} emotion has only 652 recordings because it was not collected in CREMA-D. This results in a moderate class imbalance ratio of \textbf{3.23:1} (2,107 majority vs. 652 minority), which must be accounted for during evaluation via macro-averaged metrics.
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/02_audio_characteristics.png}
+        \caption{Signal duration and sample rate distributions.}
+        \label{fig:eda_audio}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/03_audio_signal_visualizations.png}
+        \caption{Waveform and Mel-spectrogram signatures.}
+        \label{fig:eda_signals}
+    \end{subfigure}
+    \caption{Acoustic signal properties across constituent datasets and representative emotion classes.}
+    \label{fig:eda_properties}
+\end{figure}
+
+\subsection{Acoustic Signal Characteristics \& Speaker Metadata Limitations}
+Figure~\ref{fig:eda_audio} details the acoustic properties of the dataset. Native sampling rates originally spanned five distinct values: 16,000~Hz (7,442 CREMA-D clips), 24,414~Hz (2,798 TESS clips), 48,000~Hz (2,068 RAVDESS clips), 44,100~Hz (480 SAVEE clips), and a single high-sample-rate outlier at 96,000~Hz in TESS. Signal durations range from 1.25~s to 7.14~s, with a mean of $2.73 \pm 0.84$~s (median 2.50~s, Q1 2.13~s, Q3 3.14~s). The dataset consists of 12,785 mono recordings and 4 stereo recordings; all audio is resampled to \textbf{16,000~Hz mono PCM 16-bit} float32 arrays during preprocessing.
+
+\textbf{Speaker Metadata Limitations:} In this processed release of the dataset, 118 speaker entities are tracked across the 121 biological actors: 91 CREMA-D actors, 24 RAVDESS actors, 2 TESS actors (\texttt{TESS\_OAF} and \texttt{TESS\_YAF}), and 1 collective group for SAVEE (\texttt{SAVEE\_UNKNOWN\_GROUP}, aggregating the 4 original male actors). Individual actor IDs for SAVEE were not preserved in the directory filenames; consequently, all 480 SAVEE recordings are isolated strictly within the Training split to guarantee zero leakage into evaluation splits ($91 + 24 + 2 + 1 = 118$).
+
+% =========================================================================
+% SECTION 5: DATA PREPARATION & SPEAKER-DISJOINT SPLIT
+% =========================================================================
+\section{Dataset Preparation and Speaker-Disjoint Partitioning}
+\label{sec:splits}
+
+\subsection{Speaker-Disjoint Group Stratification Protocol}
+To ensure rigorous evaluation on unseen vocal tracts, we implement a stratified group partitioning protocol in \texttt{03\_Data\_Splitting.ipynb}. All audio clips are assigned speaker identifiers, and splits are formed subject to two strict constraints:
+\begin{equation}
+    \mathcal{S}_{\text{train}} \cap \mathcal{S}_{\text{dev}} = \emptyset, \quad \mathcal{S}_{\text{train}} \cap \mathcal{S}_{\text{test}} = \emptyset, \quad \mathcal{S}_{\text{dev}} \cap \mathcal{S}_{\text{test}} = \emptyset
+\end{equation}
+
+\begin{table}[tbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{Verified Speaker-Disjoint Partition Architecture ($N=12,789$)}
+\label{tab:splits}
+\begin{tabularx}{\linewidth}{l r r c X}
+\toprule
+\textbf{Split Partition} & \textbf{Clips} & \textbf{Ratio (\%)} & \textbf{Speakers} & \textbf{Speaker Allocation Details \& Constraints} \\
+\midrule
+\textbf{Training Set}    & 8,800  & 68.81\% & 86 & 68 CREMA-D, 16 RAVDESS, TESS OAF (1,399), SAVEE (480) \\
+\textbf{Development Set} & 1,745  & 13.64\% & 21 & 17 CREMA-D, 4 RAVDESS (Sentence-level speech) \\
+\textbf{Held-Out Test}   & 2,244  & 17.55\% & 11 & 6 CREMA-D, 4 RAVDESS, TESS YAF (1,400) \\
+\midrule
+\textbf{Total / Verification} & \textbf{12,789} & \textbf{100.0\%} & \textbf{118} & \textbf{Speaker Overlap: Strictly 0.0\% ($\mathcal{S}_{\text{train}} \cap \mathcal{S}_{\text{test}} = \emptyset$)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Partition Composition and Structural Asymmetry}
+Table~\ref{tab:splits} reports the exact clip counts and speaker distribution across the partitions. The exact class supports in the held-out test partition ($N_{\text{test}} = 2,244$) are:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Angry:} 348 recordings ($15.51\%$)
+    \item \textbf{Disgusted:} 316 recordings ($14.08\%$)
+    \item \textbf{Fearful:} 348 recordings ($15.51\%$)
+    \item \textbf{Happy:} 348 recordings ($15.51\%$)
+    \item \textbf{Neutral:} 304 recordings ($13.55\%$)
+    \item \textbf{Sad:} 348 recordings ($15.51\%$)
+    \item \textbf{Surprised:} 232 recordings ($10.34\%$)
+\end{itemize}
+
+\textbf{Partition Asymmetry Limitation:} TESS contains only two speakers. Speaker OAF (1,399 clips) is placed in Training, while Speaker YAF (1,400 clips) is placed in Test; TESS is absent from Development. Consequently, TESS YAF constitutes $62.39\%$ ($1,400 / 2,244$) of the Test partition. While this tests out-of-domain transfer on an unseen demographic group (a young female speaker uttering isolated words), validation tuning on Development was guided entirely by sentence-level utterances from CREMA-D and RAVDESS.
+
+% =========================================================================
+% SECTION 6: METHODOLOGY
+% =========================================================================
+\section{Methodology: Evaluated Paradigms}
+\label{sec:methodology}
+
+\subsection{Model 1: Zero-Shot Audio-Language Inference (LAION CLAP)}
+We evaluate the official \texttt{laion/clap-htsat-unfused} foundation checkpoint~\cite{elizalde2023clap}, combining a Hierarchical Token-Semantic Audio Transformer (HTSAT, 153M parameters) with a RoBERTa text encoder. Zero-shot classification is performed by mapping audio and textual prompt candidates into a shared 512-dimensional metric space.
+
+In contrastive multi-modal inference, zero-shot accuracy is sensitive to the phrasing of textual candidates. In \texttt{04\_ZeroShot.ipynb}, we designed three candidate prompt formulations alongside an ensemble strategy, evaluating each on a 200-clip stratified subset of the Development partition. The winning formulation selected on Development Macro F1 was the contextual descriptor template (\texttt{template\_1\_contextual}):
+\begin{equation}
+    t_k = \text{``A person speaking with an } \mathcal{D}(c_k) \text{ tone of voice.''}
+\end{equation}
+where $\mathcal{D}(c_k)$ maps each emotion to a descriptive multi-adjective clause:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textit{angry}: ``angry, furious, and shouting''
+    \item \textit{disgusted}: ``disgusted, revolted, and repulsed''
+    \item \textit{fearful}: ``fearful, scared, and terrified''
+    \item \textit{happy}: ``happy, cheerful, and laughing''
+    \item \textit{neutral}: ``neutral, calm, and expressionless''
+    \item \textit{sad}: ``sad, crying, and sorrowful''
+    \item \textit{surprised}: ``surprised, shocked, and astonished''
+\end{itemize}
+Audio recordings are loaded, converted to mono, resampled to CLAP's native $48\text{ kHz}$ sampling rate ($f_s = 48,000\text{ Hz}$), and padded or truncated to 5.0 seconds ($240,000$ samples). Normalized embeddings are generated via $\mathbf{u} = \mathcal{E}_{\text{audio}}(\mathbf{x}) / \|\mathcal{E}_{\text{audio}}(\mathbf{x})\|_2 \in \mathbb{R}^{512}$ and $\mathbf{v}_k = \mathcal{E}_{\text{text}}(t_k) / \|\mathcal{E}_{\text{text}}(t_k)\|_2 \in \mathbb{R}^{512}$.
+
+Cosine similarities are computed as $s_k = \langle \mathbf{u}, \mathbf{v}_k \rangle = \mathbf{u}^\top \mathbf{v}_k$. Predicted posterior probabilities are generated via softmax scaled by CLAP's learned temperature parameter $\tau = \exp(\text{logit\_scale\_a})$:
+\begin{equation}
+    P(y = c_k \mid \mathbf{x}) = \frac{\exp\left(\tau \cdot \langle \mathbf{u}, \mathbf{v}_k \rangle\right)}{\sum_{j=1}^{7} \exp\left(\tau \cdot \langle \mathbf{u}, \mathbf{v}_j \rangle\right)}
+\end{equation}
+The predicted class is the candidate that maximizes cosine similarity: $\hat{y} = \arg\max_k \langle \mathbf{u}, \mathbf{v}_k \rangle$. Zero-shot evaluation is executed with frozen model weights and zero target-domain gradient updates.
+
+\subsection{Model 2: Supervised Classical Learning (MFCC + RBF-SVM)}
+In \texttt{05\_MFCC\_SVM.ipynb}, we construct a 246-dimensional feature vector $\mathbf{z} \in \mathbb{R}^{246}$ per recording:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \textbf{MFCCs ($40$ coefficients):} Mean ($\bm{\mu}_{\text{mfcc}} \in \mathbb{R}^{40}$) and standard deviation ($\bm{\sigma}_{\text{mfcc}} \in \mathbb{R}^{40}$) across frames ($80$ features).
+    \item \textbf{Delta MFCCs ($\Delta$, $40$ coefficients):} Frame-wise mean ($\bm{\mu}_{\Delta}$) and standard deviation ($\bm{\sigma}_{\Delta}$) ($80$ features).
+    \item \textbf{Delta-Delta MFCCs ($\Delta^2$, $40$ coefficients):} Frame-wise mean ($\bm{\mu}_{\Delta^2}$) and standard deviation ($\bm{\sigma}_{\Delta^2}$) ($80$ features).
+    \item \textbf{Root-Mean-Square Energy:} Mean ($\mu_{\text{rms}}$) and standard deviation ($\sigma_{\text{rms}}$) ($2$ features).
+    \item \textbf{Zero-Crossing Rate:} Mean ($\mu_{\text{zcr}}$) and standard deviation ($\sigma_{\text{zcr}}$) ($2$ features).
+    \item \textbf{Spectral Centroid:} Mean ($\mu_{\text{sc}}$) and standard deviation ($\sigma_{\text{sc}}$) ($2$ features).
+\end{enumerate}
+Feature vectors are normalized using \texttt{StandardScaler} fitted strictly on Training data. Hyperparameter optimization was conducted in \texttt{05\_MFCC\_SVM.ipynb} across five candidate configurations evaluated on the Development partition ($C \in \{0.5, 1.0, 10.0\}$, $\gamma \in \{\text{'scale'}, \text{'auto'}\}$, with class weighting balanced). Configuration 1 ($C = 1.0, \gamma = \text{'scale'}$) attained the highest Development Macro F1 ($53.35\%$) and Development Accuracy ($54.67\%$) and was selected for test evaluation. Classification is resolved via One-vs-One decision boundaries (21 binary hyperplanes). Platt scaling~\cite{platt1999prob} was trained via internal 5-fold cross-validation (\texttt{probability=True}) to yield calibrated posterior probabilities. The fitted model retained 7,768 support vectors out of 8,800 training recordings ($88.27\%$ density), with a serialized disk footprint of 15.33~MB.
+
+\subsection{Model 3: Fine-Tuned Speech Representations (Wav2Vec 2.0 Base)}
+In \texttt{06\_Wav2Vec2\_FineTuning.ipynb}, we fine-tune \texttt{facebook/wav2vec2-base}~\cite{baevski2020wav2vec}, originally pretrained on \textbf{960 hours of unlabelled LibriSpeech}.
+
+\subsubsection{Architecture and Parameter Freezing Strategy}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Convolutional Feature Encoder:} 7 temporal 1D convolutional layers downsampling 16~kHz audio by a factor of 320 to 512-dimensional latent vectors. As established in the notebook implementation, \textbf{the feature encoder is explicitly frozen} via \texttt{model.freeze\_feature\_encoder()} ($\approx 4.2\text{M}$ frozen parameters).
+    \item \textbf{Transformer Contextualizer:} 12 Transformer encoder layers ($H=768$, 12 attention heads, intermediate size 3072, $\approx 86.2\text{M}$ trainable parameters).
+    \item \textbf{Classification Head:} \texttt{Wav2Vec2ClassificationHead} comprising a dense projection (\texttt{Linear(768, 256)} with activation and dropout) and output projection (\texttt{Linear(256, 7)}), totaling $198,663$ parameters.
+\end{itemize}
+Total model parameters: $94,567,175$ ($\approx 90.4\text{M}$ trainable parameters, $\approx 4.2\text{M}$ frozen parameters).
+
+\subsubsection{Training Configuration}
+The model was fine-tuned in \texttt{06\_Wav2Vec2\_FineTuning.ipynb} using AdamW with decoupled weight decay ($\lambda = 0.01$), peak learning rate $\eta = 3 \times 10^{-5}$, and linear warmup over 110 steps ($10\%$ of the schedule). Training used a per-device batch size of 4 with 4 gradient accumulation steps, yielding an \textbf{effective batch size of 16}. Training proceeded for 2 epochs over 8,800 training recordings ($1,100$ optimizer steps) with FP16 mixed precision and gradient checkpointing enabled. Model checkpoints and validation metrics were evaluated at the end of each epoch (\texttt{eval\_strategy="epoch"}, \texttt{save\_strategy="epoch"}), with the best checkpoint selected by Development Macro F1. Step loss was logged every 50 steps. Training completed with an officially logged runtime of 514.89~s ($8.58\text{ minutes}$, averaging $2.14\text{ steps/s}$ and $34.18\text{ samples/s}$) recorded in \texttt{wav2vec2\_training\_history.json}. While executed in a Google Colab GPU environment targeted for an NVIDIA Tesla T4 GPU, the training history logs elapsed execution time, step progression, and FLOPs without explicitly serializing the GPU device string. The optimization pipeline operated directly on raw audio waveforms without intermediate representation caching. Freezing the 7-layer convolutional feature encoder (\texttt{model.freeze\_feature\_encoder()}) eliminated gradient computation through the low-level CNN stack, while gradients were backpropagated through all 12 Transformer layers and the classification head ($\approx 90.4\text{M}$ trainable parameters). PyTorch gradient checkpointing (\texttt{model.gradient\_checkpointing\_enable()}) and dynamic batch padding minimized activation memory and computational overhead, avoiding the multi-hour runtimes of unoptimized training.
+
+% =========================================================================
+% SECTION 7: EXPERIMENTAL SETUP AND EVALUATION METRICS
+% =========================================================================
+\section{Experimental Setup and Evaluation Metrics}
+\label{sec:setup}
+
+\subsection{Primary Evaluation Metric: Macro F1-Score}
+Given the class imbalance ratio of 3.23:1 (ranging from 232 surprised clips to 348 angry clips in the test set), overall accuracy can mask poor performance on underrepresented classes. We therefore establish \textbf{Macro-Averaged F1-Score} as the primary evaluation metric:
+\begin{equation}
+    F_{1,\text{macro}} = \frac{1}{K}\sum_{k=1}^K \frac{2 \cdot P_k \cdot R_k}{P_k + R_k}
+\end{equation}
+We also report Overall Accuracy, Macro Precision, Macro Recall, Weighted F1-Score, and per-class metrics. All differences are reported in \textbf{percentage points (pp)}.
+
+% =========================================================================
+% SECTION 8: FINDINGS AND RESULTS (DETAILED ANALYSIS)
+% =========================================================================
+\section{Findings and Results (Detailed Comparative Analysis)}
+\label{sec:results}
+
+\subsection{Master Benchmark Performance Comparison}
+Table~\ref{tab:master_results} presents the comparative evaluation of the three paradigms across identical held-out test recordings ($N_{\text{test}} = 2,244$). Figure~\ref{fig:model_comparison} displays the corresponding graphical profile.
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Master Performance Comparison Across All Three Evaluated Paradigms on Held-Out Test Set ($N=2,244$). All values verified directly from saved machine-readable result files.}
+\label{tab:master_results}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccp{5.5cm}}
+\toprule
+\textbf{Model / Paradigm} & \textbf{Accuracy} & \textbf{Macro P} & \textbf{Macro R} & \textbf{Macro F1} & \textbf{W-F1} & \textbf{Latency} & \textbf{Architectural Summary} \\
+\midrule
+\textbf{Model 1: CLAP Zero-Shot}       & 27.45\% & 54.73\% & 26.77\% & 17.22\% & 17.48\% & 50.05 ms & Zero training; environmental audio caption gap \\
+\textbf{Model 2: MFCC + RBF-SVM}        & 44.83\% & 48.19\% & 43.85\% & 43.08\% & 43.46\% & 4.49 ms* & 246D handcrafted; 88.27\% support vector density \\
+\textbf{Model 3: Fine-Tuned Wav2Vec 2.0}& \textbf{81.60\%} & \textbf{83.02\%} & \textbf{82.25\%} & \textbf{82.32\%} & \textbf{81.61\%} & 16.85 ms & 90.4M trainable (conv feature encoder frozen) \\
+\midrule
+\textit{Advantage: Wav2Vec2 vs. SVM}      & \textbf{+36.77 pp} & \textbf{+34.83 pp} & \textbf{+38.40 pp} & \textbf{+39.24 pp} & \textbf{+38.15 pp} & -- & Substantial gains across all 7 classes \\
+\textit{Advantage: Wav2Vec2 vs. CLAP}     & \textbf{+54.15 pp} & \textbf{+28.29 pp} & \textbf{+55.48 pp} & \textbf{+65.10 pp} & \textbf{+64.13 pp} & -- & Overcomes zero-shot class collapse \\
+\textit{Advantage: SVM vs. CLAP}          & \textbf{+17.38 pp} & -6.54 pp & \textbf{+17.08 pp} & \textbf{+25.86 pp} & \textbf{+25.98 pp} & -- & Supervised classical baseline exceeds zero-shot \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize *Note: SVM model inference takes 4.49 ms/sample on CPU; end-to-end latency including audio feature extraction is 44.04 ms/sample.}
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.84\textwidth,height=4.6cm,keepaspectratio]{figures/model_comparison_chart.png}
+    \caption{Comparative performance metrics across CLAP Zero-Shot, MFCC + SVM, and Fine-Tuned Wav2Vec 2.0.}
+    \label{fig:model_comparison}
+\end{figure}
+
+\subsection{Deep-Dive Model 1: Zero-Shot CLAP Failure Analysis}
+Zero-shot LAION CLAP achieved an overall accuracy of $27.45\%$ (616 out of 2,244 correct) and a Macro F1 of $17.22\%$. Inspection of the confusion matrix (Figure~\ref{fig:cm_clap}) reveals extreme class prediction bias:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item CLAP predicted \textit{happy} \textbf{1,598 times} ($71.21\%$ of all test clips), attaining a recall of $91.09\%$ but a precision of only $19.84\%$.
+    \item CLAP predicted \textit{neutral} \textbf{551 times} ($24.55\%$ of test clips), yielding $78.95\%$ recall and $43.56\%$ precision.
+    \item Combined, \textit{happy} and \textit{neutral} accounted for \textbf{2,149 out of 2,244 total predictions} ($95.77\%$).
+    \item For the other five classes, predictions were negligible: \textit{angry} was predicted 45 times (recall $8.05\%$), \textit{disgusted} 24 times (recall $2.85\%$), \textit{sad} 20 times (recall $5.75\%$), \textit{fearful} 5 times (recall $0.29\%$), and \textit{surprised} only 1 time (recall $0.43\%$).
+\end{itemize}
+
+\textbf{Explaining the 54.73\% Macro Precision Paradox:} Remarkably, Macro Precision was reported as $54.73\%$ despite the low Macro F1 of $17.22\%$. This is an arithmetic artifact of extreme conservative prediction: CLAP predicted \textit{sad} only 20 times and \textit{surprised} only 1 time. In all 20 sad predictions and the single surprised prediction, the ground truth was correct, resulting in $100.0\%$ precision for both classes. Averaging these inflated precisions ($100\% + 100\% + 62.22\% + 43.56\% + 37.5\% + 20\% + 19.84\%$) yields $54.73\%$, underscoring why Macro Precision alone is misleading in imbalanced prediction regimes.
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/clap_confusion_matrix.png}
+        \caption{CLAP Zero-Shot Confusion Matrix.}
+        \label{fig:cm_clap}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/svm_confusion_matrix.png}
+        \caption{MFCC + RBF-SVM Confusion Matrix.}
+        \label{fig:cm_svm}
+    \end{subfigure}
+    \caption{Normalized confusion matrices for Zero-Shot CLAP and Classical MFCC + RBF-SVM on the held-out test partition.}
+    \label{fig:cm_clap_svm}
+\end{figure}
+
+\subsection{Deep-Dive Model 2: Classical MFCC + RBF-SVM Analysis}
+The supervised MFCC + RBF-SVM established a solid baseline, attaining $44.83\%$ accuracy (1,006 out of 2,244 correct) and a Macro F1 of $43.08\%$. However, acoustic feature averaging caused severe confusion between high-arousal emotions:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Happy vs. Angry Confusion:} 213 out of 348 true \textit{happy} clips ($61.21\%$) were misclassified as \textit{angry}, due to shared elevated pitch and RMS energy dynamics.
+    \item \textbf{Fearful vs. Angry Confusion:} 151 out of 348 true \textit{fearful} clips ($43.39\%$) were misclassified as \textit{angry}.
+    \item \textbf{Surprised vs. Fearful Confusion:} 118 out of 232 true \textit{surprised} clips ($50.86\%$) were misclassified as \textit{fearful}.
+    \item Because the SVM predicted \textit{angry} 868 times, its recall was high ($83.05\%$), but precision dropped to $33.29\%$.
+    \item \textit{Neutral} attained the strongest performance ($70.76\%$ F1, $81.55\%$ precision, $62.50\%$ recall), as its flat prosody separates cleanly from dynamic states.
+\end{itemize}
+
+\textbf{Support Vector Density:} Complexity analysis in \texttt{05\_MFCC\_SVM.ipynb} reveals that the trained model retained \textbf{7,768 support vectors} out of 8,800 training recordings ($88.27\%$ density). This indicates that the 246-dimensional handcrafted feature space lacks linear separability, forcing the SVM to memorize nearly the entire training corpus to construct its decision boundaries.
+
+\subsection{Deep-Dive Model 3: Fine-Tuned Wav2Vec 2.0 Analysis}
+Fine-tuned Wav2Vec 2.0 Base achieved \textbf{81.60\%} accuracy (1,831 out of 2,244 correct) and \textbf{82.32\%} Macro F1-score, providing robust, equitable recognition across all seven classes:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Surprised:} $94.36\%$ F1 (Precision $99.05\%$, Recall $90.09\%$, 209/232 correct).
+    \item \textbf{Neutral:} $85.85\%$ F1 (Precision $81.42\%$, Recall $90.79\%$, 276/304 correct).
+    \item \textbf{Disgusted:} $83.31\%$ F1 (Precision $79.37\%$, Recall $87.66\%$, 277/316 correct).
+    \item \textbf{Angry:} $82.42\%$ F1 (Precision $87.18\%$, Recall $78.16\%$, 272/348 correct).
+    \item \textbf{Sad:} $81.66\%$ F1 (Precision $78.51\%$, Recall $85.06\%$, 296/348 correct).
+    \item \textbf{Fearful:} $77.12\%$ F1 (Precision $87.00\%$, Recall $69.25\%$, 241/348 correct).
+    \item \textbf{Happy:} $71.53\%$ F1 (Precision $68.60\%$, Recall $74.71\%$, 260/348 correct).
+\end{itemize}
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/wav2vec2_confusion_matrix.png}
+        \caption{Fine-Tuned Wav2Vec 2.0 Confusion Matrix.}
+        \label{fig:cm_w2v2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=4.5cm,keepaspectratio]{figures/wav2vec2_loss_curves.png}
+        \caption{Training and Validation Loss Dynamics.}
+        \label{fig:loss_w2v2}
+    \end{subfigure}
+    \caption{Normalized confusion matrix and optimization learning curves for Fine-Tuned Wav2Vec 2.0 Base.}
+    \label{fig:w2v2_results}
+\end{figure}
+
+As shown in Figure~\ref{fig:cm_w2v2}, Wav2Vec 2.0 largely resolved the high-arousal confusion: misclassification of \textit{happy} into \textit{angry} dropped from 213 clips in SVM to only 17 clips in Wav2Vec 2.0. Figure~\ref{fig:loss_w2v2} plots training loss decaying from $7.72$ to $4.12$, while Development Macro F1 improved steadily across the 1,100 optimization steps.
+
+\begin{table}[tbp]
+\centering
+\small
+\caption{Comprehensive Per-Class Performance Breakdown on Held-Out Test Set ($N=2,244$). All values verified directly from classification reports and raw prediction CSVs.}
+\label{tab:per_class_detail}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lc ccc ccc ccc}
+\toprule
+\multirow{2}{*}{\textbf{Emotion Class}} & \multirow{2}{*}{\textbf{Test Support}} & \multicolumn{3}{c}{\textbf{Model 1: CLAP Zero-Shot}} & \multicolumn{3}{c}{\textbf{Model 2: MFCC + SVM}} & \multicolumn{3}{c}{\textbf{Model 3: Wav2Vec 2.0}} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}
+ & & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{F1 (\%)} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{F1 (\%)} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{F1 (\%)} \\
+\midrule
+\textbf{Angry}     & 348 & 62.22\% & 8.05\%  & 14.25\% & 33.29\% & 83.05\% & 47.53\% & \textbf{87.18\%} & 78.16\% & \textbf{82.42\%} \\
+\textbf{Disgusted} & 316 & 37.50\% & 2.85\%  & 5.29\%  & 62.15\% & 56.65\% & 59.27\% & \textbf{79.37\%} & \textbf{87.66\%} & \textbf{83.31\%} \\
+\textbf{Fearful}   & 348 & 20.00\% & 0.29\%  & 0.57\%  & 35.92\% & 31.90\% & 33.79\% & \textbf{87.00\%} & \textbf{69.25\%} & \textbf{77.12\%} \\
+\textbf{Happy}     & 348 & 19.84\% & \textbf{91.09\%} & 32.58\% & 33.17\% & 18.97\% & 24.13\% & \textbf{68.60\%} & 74.71\% & \textbf{71.53\%} \\
+\textbf{Neutral}   & 304 & 43.56\% & 78.95\% & 56.14\% & 81.55\% & 62.50\% & 70.76\% & \textbf{81.42\%} & \textbf{90.79\%} & \textbf{85.85\%} \\
+\textbf{Sad}       & 348 & 100.0\% & 5.75\%  & 10.87\% & 52.87\% & 39.66\% & 45.32\% & \textbf{78.51\%} & \textbf{85.06\%} & \textbf{81.66\%} \\
+\textbf{Surprised} & 232 & 100.0\% & 0.43\%  & 0.86\%  & 38.37\% & 14.22\% & 20.75\% & \textbf{99.05\%} & \textbf{90.09\%} & \textbf{94.36\%} \\
+\midrule
+\textbf{Macro Avg} & \textbf{2,244} & \textbf{54.73\%} & \textbf{26.77\%} & \textbf{17.22\%} & \textbf{48.19\%} & \textbf{43.85\%} & \textbf{43.08\%} & \textbf{83.02\%} & \textbf{82.25\%} & \textbf{82.32\%} \\
+\textbf{Weighted}  & \textbf{2,244} & 52.86\% & 27.45\% & 17.48\% & 48.24\% & 44.83\% & 43.46\% & 82.52\% & 81.60\% & 81.61\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% SECTION 9: HYPOTHESIS EVALUATION
+% =========================================================================
+\section{Evaluation of Research Hypotheses}
+\label{sec:hypotheses_eval}
+
+Based on the quantitative experimental evidence, we evaluate the four hypotheses formulated in Section~\ref{sec:hypotheses}:
+
+\begin{itemize}[leftmargin=*,itemsep=3pt]
+    \item \textbf{Evaluation of H1 (Superiority of Fine-Tuning): \textsc{Supported}.} 
+    Wav2Vec 2.0 Base achieved $81.60\%$ accuracy and $82.32\%$ Macro F1, outperforming the classical MFCC + RBF-SVM ($44.83\%$ accuracy, $43.08\%$ Macro F1) by \textbf{+36.77~pp} in accuracy and \textbf{+39.24~pp} in Macro F1 on identical speaker-disjoint test data.
+    
+    \item \textbf{Evaluation of H2 (Zero-Shot Cross-Modal Domain Mismatch): \textsc{Supported}.}
+    Zero-shot LAION CLAP attained an accuracy of only $27.45\%$ and a Macro F1 of $17.22\%$, trailing the supervised classical SVM by \textbf{17.38~pp} in accuracy and \textbf{25.86~pp} in Macro F1. The model's extreme collapse into predicting *happy* and *neutral* confirms that unadapted general soundscape foundation models cannot reliably detect subtle vocal paralinguistics.
+    
+    \item \textbf{Evaluation of H3 (Acoustic Margin Confusion in SVM): \textsc{Supported}.}
+    The classical MFCC + SVM exhibited severe pairwise confusion between high-arousal classes: $61.21\%$ of true *happy* clips were misclassified as *angry*, and $50.86\%$ of true *surprised* clips were misclassified as *fearful*. The high support vector density ($88.27\%$) corroborates this acoustic overlap.
+    
+    \item \textbf{Evaluation of H4 (Robustness on Nuanced Emotion Classes): \textsc{Supported}.}
+    Fine-tuned Wav2Vec 2.0 demonstrated robust classification on nuanced and minority emotion classes, substantially outperforming the classical SVM baseline:
+    \begin{itemize}[leftmargin=*,itemsep=1pt]
+        \item For \textit{disgusted}, test F1-score improved from $59.27\%$ in SVM to \textbf{83.31\%} in Wav2Vec 2.0 (Precision $79.37\%$, Recall $87.66\%$, 277 out of 316 correct).
+        \item For \textit{surprised}—the most acute minority class in the corpus with only 232 test recordings ($10.34\%$ support)—F1-score improved from $20.75\%$ in SVM to \textbf{94.36\%} in Wav2Vec 2.0 (Precision $99.05\%$, Recall $90.09\%$, 209 out of 232 correct).
+    \end{itemize}
+    This marked divergence reflects fundamental representational differences: static statistical pooling (mean and standard deviation) across an entire recording obliterates the brief, transient acoustic bursts and rapid fundamental frequency ($F_0$) transitions characteristic of surprise, as well as the localized pharyngeal and velar resonance shifts characteristic of disgust. In contrast, Wav2Vec 2.0's 12-layer Transformer contextualizer dynamically attends across frame-level representations, capturing localized temporal cues without losing global prosodic context. These empirical findings confirm that self-supervised contextualized representations provide superior discriminability on acoustically nuanced classes, supporting H4.
+\end{itemize}
+
+% =========================================================================
+% SECTION 10: ARCHITECTURAL COMPLEXITY
+% =========================================================================
+\section{Architectural Complexity and Computational Trade-Offs}
+\label{sec:complexity}
+
+Table~\ref{tab:complexity} summarizes model complexity, parameter counts, memory footprints, and latency benchmarks.
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Architectural Complexity, Parameter Status, and Inference Latency Benchmarks}
+\label{tab:complexity}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccp{5cm}}
+\toprule
+\textbf{Model Pipeline} & \textbf{Total Params} & \textbf{Trainable} & \textbf{Disk Size} & \textbf{Model Lat.} & \textbf{Total Lat.} & \textbf{Execution Profile} \\
+\midrule
+\textbf{CLAP Zero-Shot} & 198.0M & 0 (Frozen) & $\approx 790$ MB & 50.05 ms & 50.05 ms & GPU forward pass (Tesla T4) \\
+\textbf{MFCC + RBF-SVM} & 7,768 SVs & 7,768 SVs & 15.33 MB & 4.49 ms & 44.04 ms & CPU inference; 39.55 ms feature DSP overhead \\
+\textbf{Wav2Vec 2.0}    & 94.6M & 90.4M (4.2M frozen) & 378.3 MB & 16.85 ms & 16.85 ms & GPU forward pass directly on raw waveforms \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Latency Profiling and Execution Environment Qualifications:}
+In evaluating operational latency, it is essential to distinguish between isolated model inference and end-to-end pipeline execution, as well as the underlying hardware platforms:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{MFCC + RBF-SVM (CPU Pipeline):} Isolated classifier inference requires $4.49\text{ ms/sample}$ on a single CPU thread. However, computing the 246-dimensional handcrafted acoustic features via \texttt{librosa} (audio I/O, resampling to 16~kHz, STFT, filterbank energies, deltas, and statistical aggregation) consumed 348.04~s across 8,800 training recordings, averaging $39.55\text{ ms/sample}$. The end-to-end CPU pipeline latency is therefore $44.04\text{ ms/sample}$.
+    \item \textbf{Fine-Tuned Wav2Vec 2.0 (GPU Pipeline):} Forward inference on raw waveforms averaged $16.85\text{ ms/sample}$ on an NVIDIA Tesla T4 GPU. The convolutional encoder processes the raw 16~kHz signal directly, eliminating external DSP feature extraction libraries.
+    \item \textbf{LAION CLAP (GPU Pipeline):} Zero-shot multimodal inference required $50.05\text{ ms/sample}$ on a Tesla T4 GPU, reflecting the computational load of the 153M-parameter HTSAT audio transformer and 512-dimensional metric projection.
+\end{itemize}
+\textbf{Hardware Disparity and Deployment Trade-Offs:} The observed latency difference between Wav2Vec 2.0 ($16.85\text{ ms}$ on GPU) and the full SVM pipeline ($44.04\text{ ms}$ on CPU) must not be interpreted as an intrinsic algorithmic speed advantage of deep models over classical machine learning. Rather, it reflects distinct execution paradigms: GPU tensor processing versus CPU-based Python/librosa DSP routines. If Wav2Vec 2.0 were deployed on a commodity CPU without dedicated tensor acceleration, its 94.6M-parameter Transformer architecture would incur substantially higher latency (typically exceeding 150~ms/sample). Conversely, if the 246D handcrafted feature extraction were implemented in optimized native C++ or accelerated on GPU, the SVM pipeline overhead would decrease significantly. The classical SVM pipeline remains uniquely suitable for resource-constrained edge microcontrollers lacking neural processing units, while Wav2Vec 2.0 delivers higher accuracy and lower latency when dedicated GPU hardware is available.
+
+% =========================================================================
+% SECTION 11: IN-DEPTH DISCUSSION
+% =========================================================================
+\section{In-Depth Discussion}
+\label{sec:discussion}
+
+\subsection{Representation Learning vs. Static Feature Engineering}
+The +36.77 pp accuracy advantage established by Wav2Vec 2.0 over handcrafted MFCC features highlights the limitations of static pooling. Handcrafted pipelines aggregate time-series frames into utterance-level means and variances, destroying temporal sequencing and vocal rhythm. In contrast, Wav2Vec 2.0 processes raw waveforms through a convolutional encoder (frozen to preserve general acoustic representations) and a 12-layer Transformer that attends dynamically across the full temporal sequence, capturing transient paralinguistic cues alongside global prosodic contours.
+
+\subsection{Demographic Transfer and Cross-Corpus Generalization}
+An important finding is Wav2Vec 2.0's performance on the held-out test partition. As established in Section~\ref{sec:splits}, TESS actor Young Female (YAF, 1,400 clips) was absent from both Training and Development sets. Despite evaluating on this unseen speaker uttering isolated words, Wav2Vec 2.0 maintained high per-class accuracy, demonstrating that self-supervised representations can generalize across distinct acoustic recording setups and demographic speaker profiles within acted speech benchmarks. However, because TESS consists of clean single-word utterances recorded in an anechoic chamber, high performance on this partition does not guarantee equivalent robustness in conversational spontaneous speech with acoustic reverberation and background noise.
+
+% =========================================================================
+% SECTION 12: CHALLENGES, LIMITATIONS, AND THREATS TO VALIDITY
+% =========================================================================
+\section{Challenges, Limitations, and Threats to Validity}
+\label{sec:limitations}
+
+To maintain scientific objectivity, we acknowledge five key limitations:
+\begin{enumerate}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \textbf{Acted vs. Naturalistic Affect:} All four corpora (CREMA-D, TESS, RAVDESS, SAVEE) rely on actors simulating targeted emotions under laboratory conditions. High test accuracy on acted speech does not guarantee equivalent performance on subtle, naturalistic, or conversational real-world affect.
+    \item \textbf{Class Imbalance:} The *surprised* class represents only $5.10\%$ of the corpus (652 clips) due to its absence in CREMA-D, resulting in a 3.23:1 imbalance ratio.
+    \item \textbf{Partition Asymmetry:} TESS clips appear in Training (OAF) and Test (YAF), but are absent from Development. Consequently, early stopping and validation tuning were guided entirely by sentence-level utterances from CREMA-D and RAVDESS.
+    \item \textbf{SAVEE Speaker Granularity:} The absence of actor prefixes in the Kaggle SAVEE distribution necessitated grouping all 480 clips (from 4 original actors) into \texttt{SAVEE\_UNKNOWN\_GROUP} in Training, resulting in 118 tracked metadata entities rather than 121.
+    \item \textbf{Latency Comparability and Hardware Attribution:} SVM inference was evaluated on a single-core CPU, whereas Wav2Vec 2.0 and CLAP inference was benchmarked in a cloud GPU environment provisioned for an NVIDIA Tesla T4 GPU. Furthermore, while Wav2Vec 2.0 training completed in 514.89~s (1,100 steps), the JSON training logs record runtime and throughput without serializing the exact host GPU string. Direct latency comparisons must account for these execution differences as well as the distinction between raw model evaluation and end-to-end DSP feature extraction.
+\end{enumerate}
+
+% =========================================================================
+% SECTION 13: CONCLUSION AND FUTURE DIRECTIONS
+% =========================================================================
+\section{Conclusion and Future Directions}
+\label{sec:conclusion}
+
+In this research, we benchmarked three speech emotion recognition paradigms across 12,789 validated recordings under strict speaker-disjoint evaluation. Our findings indicate:
+\begin{enumerate}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \textbf{Zero-Shot Multimodal Models (CLAP)} underperform significantly ($27.45\%$ accuracy, $17.22\%$ Macro F1) due to semantic misalignment between environmental audio captions and vocal affect.
+    \item \textbf{Classical Handcrafted Features (MFCC + RBF-SVM)} provide a viable baseline ($44.83\%$ accuracy, $43.08\%$ Macro F1) with rapid CPU inference ($4.49\text{ ms}$), but suffer from severe high-arousal acoustic overlap and a $39.55\text{ ms}$ feature extraction bottleneck.
+    \item \textbf{Fine-Tuned Speech Foundations (Wav2Vec 2.0 Base)} achieve high overall performance (\textbf{81.60\%} accuracy, \textbf{82.32\%} Macro F1), providing robust per-class recognition directly from raw waveforms with a $16.85\text{ ms}$ GPU latency.
+\end{enumerate}
+
+Future research should explore parameter-efficient fine-tuning (LoRA) to adapt speech foundations with $<1\%$ trainable parameters, test conversational backbones (HuBERT, WavLM), and evaluate multi-task models predicting continuous dimensional affect (Valence-Arousal-Dominance) alongside discrete categories.
+
+% =========================================================================
+% REFERENCES
+% =========================================================================
+\vspace{0.1cm}
+\renewcommand{\bibfont}{\small}
+\setlength{\bibsep}{0.8pt plus 0.3pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% =========================================================================
+% APPENDICES
+% =========================================================================
+\appendix
+\section{Verified Per-Class Classification Reports}
+\label{app:reports}
+
+Table~\ref{tab:rep_all} presents the complete, verified classification reports for all three paradigms, generated directly from the prediction records on the identical 2,244 held-out test clips.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.88}
+\caption{Verified Full Test Classification Reports Across All Three Paradigms ($N=2,244$)}
+\label{tab:rep_all}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lc ccc ccc ccc}
+\toprule
+\multirow{2}{*}{\textbf{Emotion Class}} & \multirow{2}{*}{\textbf{Support}} & \multicolumn{3}{c}{\textbf{Model 1: LAION CLAP}} & \multicolumn{3}{c}{\textbf{Model 2: MFCC + RBF-SVM}} & \multicolumn{3}{c}{\textbf{Model 3: Wav2Vec 2.0 Base}} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}
+ & & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} \\
+\midrule
+Angry     & 348 & 0.6222 & 0.0805 & 0.1425 & 0.3329 & 0.8305 & 0.4753 & \textbf{0.8718} & 0.7816 & \textbf{0.8242} \\
+Disgusted & 316 & 0.3750 & 0.0285 & 0.0529 & 0.6215 & 0.5665 & 0.5927 & \textbf{0.7937} & \textbf{0.8766} & \textbf{0.8331} \\
+Fearful   & 348 & 0.2000 & 0.0029 & 0.0057 & 0.3592 & 0.3190 & 0.3379 & \textbf{0.8700} & \textbf{0.6925} & \textbf{0.7712} \\
+Happy     & 348 & 0.1984 & \textbf{0.9109} & 0.3258 & 0.3317 & 0.1897 & 0.2413 & \textbf{0.6860} & 0.7471 & \textbf{0.7153} \\
+Neutral   & 304 & 0.4356 & 0.7895 & 0.5614 & 0.8155 & 0.6250 & 0.7076 & \textbf{0.8142} & \textbf{0.9079} & \textbf{0.8585} \\
+Sad       & 348 & 1.0000 & 0.0575 & 0.1087 & 0.5287 & 0.3966 & 0.4532 & \textbf{0.7851} & \textbf{0.8506} & \textbf{0.8166} \\
+Surprised & 232 & 1.0000 & 0.0043 & 0.0086 & 0.3837 & 0.1422 & 0.2075 & \textbf{0.9905} & \textbf{0.9009} & \textbf{0.9436} \\
+\midrule
+\textbf{Macro Average}    & \textbf{2,244} & \textbf{0.5473} & \textbf{0.2677} & \textbf{0.1722} & \textbf{0.4819} & \textbf{0.4385} & \textbf{0.4308} & \textbf{0.8302} & \textbf{0.8225} & \textbf{0.8232} \\
+\textbf{Weighted Average} & \textbf{2,244} & 0.5286 & 0.2745 & 0.1748 & 0.4824 & 0.4483 & 0.4346 & 0.8252 & 0.8160 & 0.8161 \\
+\textbf{Overall Accuracy} & \textbf{2,244} & \multicolumn{3}{c}{\textbf{0.2745} (616 correct)} & \multicolumn{3}{c}{\textbf{0.4483} (1,006 correct)} & \multicolumn{3}{c}{\textbf{0.8160} (1,831 correct)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Mathematical Formulations of Handcrafted Features}
+\label{app:features}
+
+{\footnotesize
+Let $s[n]$ denote the audio signal sampled at $16\text{ kHz}$ ($N = 2048$, hop $R = 512$, Hann window $w[n]$). The STFT magnitude spectrum is $X[m, k] = \left| \sum_{n=0}^{N-1} s[n + mR] w[n] e^{-j 2\pi k n / N} \right|$.
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=1pt]
+    \item \textbf{MFCCs (40 coefficients):} $c_i[m] = \sum_{b=1}^{40} \log(S[m, b]) \cos\left( \frac{\pi i (b - 0.5)}{40} \right)$.
+    \item \textbf{Temporal Derivatives:} Regression over 9 frames ($\Delta, \Delta^2$): $d_i[m] = \frac{\sum_{n=1}^{4} n (c_i[m+n] - c_i[m-n])}{2 \sum_{n=1}^{4} n^2}$.
+    \item \textbf{Energy, ZCR, Centroid:} $\text{RMS}[m] = \sqrt{\frac{1}{N} \sum_{n=0}^{N-1} (s[n + mR] w[n])^2}$; $\text{ZCR}[m] = \frac{\sum |\Delta\text{sgn}|}{2(N-1)}$; $\text{SC}[m] = \frac{\sum f_k X[m, k]}{\sum X[m, k]}$.
+\end{itemize}
+}
+
+\section{Notebook and Pipeline Architecture Overview}
+\label{app:notebooks}
+
+{\footnotesize
+The research repository is organized into six self-contained, sequentially validated Jupyter notebooks:
+\begin{itemize}[leftmargin=*,itemsep=0.5pt,topsep=1pt]
+    \item \texttt{01\_Dataset\_Preparation.ipynb}: Audio validation, 16~kHz mono PCM conversion, and metadata export (\texttt{metadata/}\allowbreak\texttt{audio\_emotions\_metadata.csv}, 12,789 clean records).
+    \item \texttt{02\_EDA.ipynb}: Statistical distributions, duration histograms, class imbalance analysis, and acoustic spectrogram visualizations.
+    \item \texttt{03\_Data\_Splitting.ipynb}: Group-stratified partitioning enforcing strict speaker independence ($0.0\%$ speaker overlap).
+    \item \texttt{04\_ZeroShot.ipynb}: Zero-shot inference with LAION CLAP, prompt engineering, and classification benchmarking.
+    \item \texttt{05\_MFCC\_SVM.ipynb}: 246D handcrafted feature extraction, RBF-SVM training with Platt calibration, and complexity profiling.
+    \item \texttt{06\_Wav2Vec2\_FineTuning.ipynb}: Fine-tuning \texttt{facebook/wav2vec2-base} with frozen feature encoder on GPU, logging loss dynamics, and test evaluation.
+\end{itemize}
+}
+
+\end{document}

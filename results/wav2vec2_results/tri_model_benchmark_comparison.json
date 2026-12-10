@@ -1,0 +1,62 @@
+[
+    {
+        "Evaluation Dimension": "Paradigm / Architecture",
+        "Phase 4: CLAP (Zero-Shot)": "Zero-Shot Cross-Modal (HTSAT)",
+        "Phase 5: MFCC + SVM (Classical)": "Supervised RBF-SVM Pipeline",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "Supervised Acoustic Transformer"
+    },
+    {
+        "Evaluation Dimension": "Input Audio Representation",
+        "Phase 4: CLAP (Zero-Shot)": "Log-Mel Spectrogram (48 kHz)",
+        "Phase 5: MFCC + SVM (Classical)": "246D Handcrafted Statistical Vector",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "Raw 1D Waveform (16 kHz)"
+    },
+    {
+        "Evaluation Dimension": "In-Domain Training Samples",
+        "Phase 4: CLAP (Zero-Shot)": "0 samples (Strictly Frozen)",
+        "Phase 5: MFCC + SVM (Classical)": "8,800 speech clips",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "8,800 speech clips"
+    },
+    {
+        "Evaluation Dimension": "Trainable Parameters",
+        "Phase 4: CLAP (Zero-Shot)": "0 (Pretrained 153M Network)",
+        "Phase 5: MFCC + SVM (Classical)": "~7,000 Support Vectors",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "90.4M Trainable Parameters"
+    },
+    {
+        "Evaluation Dimension": "Overall Accuracy (%)",
+        "Phase 4: CLAP (Zero-Shot)": "27.45%",
+        "Phase 5: MFCC + SVM (Classical)": "44.83%",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "81.60%"
+    },
+    {
+        "Evaluation Dimension": "Macro F1-Score (%)",
+        "Phase 4: CLAP (Zero-Shot)": "17.22%",
+        "Phase 5: MFCC + SVM (Classical)": "43.08%",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "82.32%"
+    },
+    {
+        "Evaluation Dimension": "Weighted F1-Score (%)",
+        "Phase 4: CLAP (Zero-Shot)": "17.48%",
+        "Phase 5: MFCC + SVM (Classical)": "43.46%",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "81.61%"
+    },
+    {
+        "Evaluation Dimension": "Macro Precision (%)",
+        "Phase 4: CLAP (Zero-Shot)": "54.73%",
+        "Phase 5: MFCC + SVM (Classical)": "48.19%",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "83.02%"
+    },
+    {
+        "Evaluation Dimension": "Macro Recall (%)",
+        "Phase 4: CLAP (Zero-Shot)": "26.77%",
+        "Phase 5: MFCC + SVM (Classical)": "43.85%",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "82.25%"
+    },
+    {
+        "Evaluation Dimension": "Inference Latency (ms/sample)",
+        "Phase 4: CLAP (Zero-Shot)": "52.9 ms (GPU)",
+        "Phase 5: MFCC + SVM (Classical)": "4.49 ms (CPU, model only)",
+        "Phase 6: Wav2Vec 2.0 (Fine-Tuned)": "16.85 ms (GPU, end-to-end)"
+    }
+]

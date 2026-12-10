@@ -1,0 +1,8 @@
+# Install from the project root with Python 3.11:
+# python -m pip install -r requirements.txt
+-r frontend/requirements.txt
+-r deliverables/requirements.txt
+
+# Dataset retrieval and notebook support
+kagglehub
+ipykernel

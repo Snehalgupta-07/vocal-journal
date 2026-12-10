@@ -1,0 +1,79 @@
+{
+    "feature_extraction_time_sec": 348.04,
+    "total_training_recordings": 8800,
+    "total_dev_recordings": 1745,
+    "total_test_recordings": 2244,
+    "best_hyperparameters": "Config_1 (C=1.0, gamma='scale')",
+    "probability_calibration": "Platt scaling (probability=True)",
+    "dev_tuning_scorecard": [
+        {
+            "Configuration": "Config_1 (C=1.0, gamma='scale')",
+            "C": 1.0,
+            "gamma": "scale",
+            "Train Time (s)": 63.24,
+            "Dev Accuracy (%)": 54.67,
+            "Dev Macro F1 (%)": 53.35,
+            "Dev Weighted F1 (%)": 54.31,
+            "Dev Macro Prec (%)": 55.17,
+            "Dev Macro Rec (%)": 52.91
+        },
+        {
+            "Configuration": "Config_2 (C=10.0, gamma='scale')",
+            "C": 10.0,
+            "gamma": "scale",
+            "Train Time (s)": 68.09,
+            "Dev Accuracy (%)": 54.79,
+            "Dev Macro F1 (%)": 51.01,
+            "Dev Weighted F1 (%)": 54.5,
+            "Dev Macro Prec (%)": 54.84,
+            "Dev Macro Rec (%)": 50.0
+        },
+        {
+            "Configuration": "Config_3 (C=0.5, gamma='scale')",
+            "C": 0.5,
+            "gamma": "scale",
+            "Train Time (s)": 67.41,
+            "Dev Accuracy (%)": 53.81,
+            "Dev Macro F1 (%)": 52.24,
+            "Dev Weighted F1 (%)": 53.24,
+            "Dev Macro Prec (%)": 52.54,
+            "Dev Macro Rec (%)": 53.38
+        },
+        {
+            "Configuration": "Config_4 (C=1.0, gamma='auto')",
+            "C": 1.0,
+            "gamma": "auto",
+            "Train Time (s)": 64.06,
+            "Dev Accuracy (%)": 54.67,
+            "Dev Macro F1 (%)": 53.35,
+            "Dev Weighted F1 (%)": 54.31,
+            "Dev Macro Prec (%)": 55.17,
+            "Dev Macro Rec (%)": 52.91
+        },
+        {
+            "Configuration": "Config_5 (C=10.0, gamma='auto')",
+            "C": 10.0,
+            "gamma": "auto",
+            "Train Time (s)": 65.13,
+            "Dev Accuracy (%)": 54.84,
+            "Dev Macro F1 (%)": 51.05,
+            "Dev Weighted F1 (%)": 54.56,
+            "Dev Macro Prec (%)": 54.87,
+            "Dev Macro Rec (%)": 50.05
+        }
+    ],
+    "support_vectors": {
+        "total": 7768,
+        "ratio_percentage": 88.27,
+        "per_class": {
+            "Angry": 1110,
+            "Disgusted": 1242,
+            "Fearful": 1420,
+            "Happy": 1375,
+            "Neutral": 1106,
+            "Sad": 1207,
+            "Surprised": 308
+        }
+    },
+    "model_file_size_mb": 15.33
+}

@@ -1,0 +1,57 @@
+{
+    "model_id": "laion/clap-htsat-unfused",
+    "prompt_template": "template_1_contextual",
+    "test_samples_count": 2244,
+    "inference_latency_ms_per_sample": 50.05,
+    "accuracy": 0.2745,
+    "macro_precision": 0.5473,
+    "macro_recall": 0.2677,
+    "macro_f1": 0.1722,
+    "weighted_precision": 0.5286,
+    "weighted_recall": 0.2745,
+    "weighted_f1": 0.1748,
+    "per_class_metrics": {
+        "angry": {
+            "support": 348,
+            "precision": 0.6222,
+            "recall": 0.0805,
+            "f1_score": 0.1425
+        },
+        "disgusted": {
+            "support": 316,
+            "precision": 0.375,
+            "recall": 0.0285,
+            "f1_score": 0.0529
+        },
+        "fearful": {
+            "support": 348,
+            "precision": 0.2,
+            "recall": 0.0029,
+            "f1_score": 0.0057
+        },
+        "happy": {
+            "support": 348,
+            "precision": 0.1984,
+            "recall": 0.9109,
+            "f1_score": 0.3258
+        },
+        "neutral": {
+            "support": 304,
+            "precision": 0.4356,
+            "recall": 0.7895,
+            "f1_score": 0.5614
+        },
+        "sad": {
+            "support": 348,
+            "precision": 1.0,
+            "recall": 0.0575,
+            "f1_score": 0.1087
+        },
+        "surprised": {
+            "support": 232,
+            "precision": 1.0,
+            "recall": 0.0043,
+            "f1_score": 0.0086
+        }
+    }
+}

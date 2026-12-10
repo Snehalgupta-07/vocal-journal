@@ -1,0 +1,62 @@
+{
+    "model": "StandardScaler + RBF SVC",
+    "hyperparameters": {
+        "C": 1.0,
+        "gamma": "scale",
+        "kernel": "rbf",
+        "class_weight": "balanced",
+        "probability": true
+    },
+    "feature_dimension": 246,
+    "test_samples": 2244,
+    "accuracy": 44.83,
+    "macro_precision": 48.19,
+    "macro_recall": 43.85,
+    "macro_f1": 43.08,
+    "weighted_f1": 43.46,
+    "inference_latency_ms_per_sample": 4.49,
+    "per_class_metrics": {
+        "angry": {
+            "support": 348,
+            "precision": 33.29,
+            "recall": 83.05,
+            "f1_score": 47.53
+        },
+        "disgusted": {
+            "support": 316,
+            "precision": 62.15,
+            "recall": 56.65,
+            "f1_score": 59.27
+        },
+        "fearful": {
+            "support": 348,
+            "precision": 35.92,
+            "recall": 31.9,
+            "f1_score": 33.79
+        },
+        "happy": {
+            "support": 348,
+            "precision": 33.17,
+            "recall": 18.97,
+            "f1_score": 24.13
+        },
+        "neutral": {
+            "support": 304,
+            "precision": 81.55,
+            "recall": 62.5,
+            "f1_score": 70.76
+        },
+        "sad": {
+            "support": 348,
+            "precision": 52.87,
+            "recall": 39.66,
+            "f1_score": 45.32
+        },
+        "surprised": {
+            "support": 232,
+            "precision": 38.37,
+            "recall": 14.22,
+            "f1_score": 20.75
+        }
+    }
+}

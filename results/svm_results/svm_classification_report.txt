@@ -1,0 +1,16 @@
+SVM SPEECH EMOTION RECOGNITION CLASSIFICATION REPORT
+============================================================
+
+              precision    recall  f1-score   support
+
+       Angry       0.33      0.83      0.48       348
+   Disgusted       0.62      0.57      0.59       316
+     Fearful       0.36      0.32      0.34       348
+       Happy       0.33      0.19      0.24       348
+     Neutral       0.82      0.62      0.71       304
+         Sad       0.53      0.40      0.45       348
+   Surprised       0.38      0.14      0.21       232
+
+    accuracy                           0.45      2244
+   macro avg       0.48      0.44      0.43      2244
+weighted avg       0.48      0.45      0.43      2244

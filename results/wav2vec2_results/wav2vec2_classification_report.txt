@@ -1,0 +1,16 @@
+WAV2VEC 2.0 SPEECH EMOTION RECOGNITION CLASSIFICATION REPORT
+=================================================================
+
+              precision    recall  f1-score   support
+
+       Angry       0.87      0.78      0.82       348
+   Disgusted       0.79      0.88      0.83       316
+     Fearful       0.87      0.69      0.77       348
+       Happy       0.69      0.75      0.72       348
+     Neutral       0.81      0.91      0.86       304
+         Sad       0.79      0.85      0.82       348
+   Surprised       0.99      0.90      0.94       232
+
+    accuracy                           0.82      2244
+   macro avg       0.83      0.82      0.82      2244
+weighted avg       0.82      0.82      0.82      2244
